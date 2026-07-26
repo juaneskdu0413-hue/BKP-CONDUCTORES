@@ -1,0 +1,519 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="format-detection" content="telephone=no">
+<title>Reporte WhatsApp — BKP CONDUCTORES</title>
+<link rel="icon" type="image/x-icon" href="Favicon.ico/favicon.ico">
+<script src="https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js"></script>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@300;400;600;700&family=IBM+Plex+Mono:wght@400;600&display=swap');
+@import url('https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@3.19.0/dist/tabler-icons.min.css');
+
+:root {
+  --bg-page:  #111110;
+  --bg-card:  #1E1E1D;
+  --bg-input: #151514;
+  --bg-hd:    #0D0D0C;
+  --borde:    #2E2E2C;
+
+  --dorado:      #C9A84C;
+  --dorado-osc:  #3D2E0A;
+  --dorado-suave:#252318;
+
+  --texto-prim: #F0EDE6;
+  --texto-sec:  #8A8780;
+
+  --verde:       #2D9E6B;
+  --verde-suave: #0D2E1E;
+  --rojo:        #C0392B;
+  --rojo-suave:  #2E0D0D;
+  --azul-claro:  #5B9BD5;
+  --azul-suave:  #0D1E35;
+  --amarillo:      #C47A00;
+  --amarillo-suave:#1C1A0E;
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+
+body {
+  background: var(--bg-page);
+  font-family: 'IBM Plex Sans', sans-serif;
+  color: var(--texto-prim);
+  padding: 0 16px 40px;
+  min-height: 100vh;
+}
+
+/* ── TOPBAR ── */
+.topbar {
+  background: #0D0D0C;
+  height: 56px;
+  border-bottom: 2px solid var(--dorado);
+  margin: 0 -16px;
+  padding: 0 20px;
+  display: flex;
+  align-items: center;
+}
+.topbar-marca {
+  display: flex; align-items: center; gap: 10px;
+  font-family: 'IBM Plex Mono', monospace;
+  font-size: 12px; font-weight: 600; letter-spacing: .12em;
+  text-transform: uppercase; color: var(--texto-prim);
+}
+.topbar-marca img { height: 28px; width: 28px; object-fit: contain; }
+.topbar-marca span { color: var(--dorado); }
+
+/* ── CABECERA DE PÁGINA ── */
+.cabecera {
+  text-align: center;
+  padding: 28px 16px 20px;
+  margin-bottom: 20px;
+}
+.cabecera-marca { font-family: 'IBM Plex Mono', monospace; font-size: 11px; font-weight: 700; letter-spacing: 2px; text-transform: uppercase; color: var(--dorado); margin-bottom: 4px; }
+.cabecera-titulo { font-size: 22px; font-weight: 600; color: var(--texto-prim); }
+.cabecera-sub { font-family: 'IBM Plex Mono', monospace; font-size: 13px; color: var(--texto-sec); margin-top: 4px; }
+
+/* ── ESTADO DE CARGA ── */
+.estado-carga { text-align: center; padding: 60px 20px; color: var(--texto-sec); font-size: 15px; max-width: 460px; margin: 0 auto; }
+.spinner { width: 36px; height: 36px; border: 3px solid var(--borde); border-top-color: var(--dorado); border-radius: 50%; animation: spin 0.8s linear infinite; margin: 0 auto 16px; }
+@keyframes spin { to { transform: rotate(360deg); } }
+.sin-registros { text-align: center; padding: 60px 20px; color: var(--texto-sec); font-size: 15px; max-width: 460px; margin: 0 auto; }
+
+/* ── ÁREA CAPTURABLE ── */
+.captura-wrap { display: flex; justify-content: center; margin-bottom: 22px; }
+#capture-area {
+  width: 100%; max-width: 420px;
+  background: var(--bg-card);
+  border-radius: 16px;
+  overflow: hidden;
+  border: 0.5px solid var(--borde);
+}
+
+.rep-hd {
+  background: var(--bg-hd);
+  padding: 20px 22px 16px;
+  border-bottom: 2px solid var(--dorado);
+}
+.rep-hd-marca {
+  display: flex; align-items: center; gap: 8px;
+  font-family: 'IBM Plex Mono', monospace;
+  font-size: 11px; font-weight: 700; letter-spacing: 1.5px;
+  text-transform: uppercase; color: var(--dorado); margin-bottom: 6px;
+}
+.rep-hd-marca img { height: 20px; width: 20px; object-fit: contain; }
+.rep-hd-titulo { font-size: 18px; font-weight: 700; color: var(--texto-prim); }
+.rep-hd-fecha { font-size: 12px; color: var(--texto-sec); margin-top: 3px; }
+
+/* ── MÉTRICAS ── */
+.rep-metricas {
+  display: grid; grid-template-columns: repeat(4, 1fr);
+  gap: 1px; background: var(--borde);
+}
+.rep-metrica { background: var(--bg-input); padding: 12px 8px; text-align: center; }
+.rep-metrica-val { font-family: 'IBM Plex Mono', monospace; font-size: 18px; font-weight: 700; color: var(--dorado); line-height: 1; margin-bottom: 3px; }
+.rep-metrica-lbl { font-size: 8.5px; color: var(--texto-sec); text-transform: uppercase; letter-spacing: 0.4px; }
+
+/* ── SECCIÓN LABEL ── */
+.rep-seccion-lbl {
+  font-size: 10px; font-weight: 700; color: var(--texto-sec);
+  text-transform: uppercase; letter-spacing: 1px;
+  padding: 16px 22px 8px;
+}
+
+/* ── FILAS DE CONDUCTOR ── */
+.rep-lista { padding: 0 14px 14px; display: flex; flex-direction: column; gap: 7px; }
+.rep-fila {
+  background: var(--bg-input); border: 0.5px solid var(--borde); border-radius: 10px;
+  padding: 11px 12px; display: grid; grid-template-columns: 34px 1fr auto; gap: 10px; align-items: center;
+}
+.rep-fila.rep-completa { border-color: rgba(45,158,107,0.35); }
+.rep-fila.rep-ruta     { border-color: rgba(91,155,213,0.35); }
+.rep-fila.rep-parcial  { border-color: rgba(196,122,0,0.35); }
+
+.rep-avatar {
+  width: 34px; height: 34px; border-radius: 50%;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 12px; font-weight: 700; flex-shrink: 0;
+  font-family: 'IBM Plex Mono', monospace;
+}
+.av-completa { background: var(--verde-suave); color: var(--verde); }
+.av-ruta     { background: var(--azul-suave); color: var(--azul-claro); }
+.av-parcial  { background: var(--amarillo-suave); color: var(--dorado); }
+
+.rep-nombre { font-size: 12.5px; font-weight: 700; color: var(--texto-prim); line-height: 1.3; }
+.rep-placa {
+  display: inline-block; background: var(--bg-page); color: var(--dorado);
+  font-family: 'IBM Plex Mono', monospace; font-size: 10px; font-weight: 800;
+  padding: 1px 6px; border-radius: 4px; margin-left: 5px; letter-spacing: 0.4px;
+}
+.rep-nota { font-size: 10.5px; color: var(--texto-sec); margin-top: 2px; display: flex; align-items: center; gap: 4px; }
+
+.rep-meta { text-align: right; }
+.rep-hora { font-family: 'IBM Plex Mono', monospace; font-size: 13px; font-weight: 700; color: var(--texto-prim); line-height: 1.2; }
+.rep-estado { font-size: 9.5px; margin-top: 2px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.3px; }
+.rep-estado.completa { color: var(--verde); }
+.rep-estado.ruta     { color: var(--azul-claro); }
+.rep-estado.parcial  { color: var(--dorado); }
+
+/* ── INACTIVOS ── */
+.rep-inactivos { padding: 0 22px 16px; font-size: 11px; color: var(--texto-sec); line-height: 1.6; }
+.rep-inactivos b { color: var(--texto-sec); text-transform: uppercase; font-size: 9.5px; letter-spacing: 0.5px; display: block; margin-bottom: 4px; }
+
+/* ── PIE DE TARJETA ── */
+.rep-pie {
+  padding: 10px 22px; background: var(--bg-hd); border-top: 0.5px solid var(--borde);
+  font-size: 10px; color: var(--texto-sec); text-align: center;
+}
+
+/* ── CONTROLES ── */
+.controles { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; max-width: 420px; margin: 0 auto; }
+.btn {
+  padding: 11px 18px; border: none; border-radius: 8px; cursor: pointer;
+  font-family: 'IBM Plex Sans', sans-serif; font-size: 13px; font-weight: 700;
+  letter-spacing: .02em; transition: all 0.15s ease;
+  display: flex; align-items: center; justify-content: center; gap: 7px; flex: 1; min-width: 160px;
+}
+.btn:hover:not(:disabled) { opacity: 0.85; }
+.btn:disabled { opacity: 0.5; cursor: default; }
+.btn-actualizar   { background: var(--bg-card); color: var(--texto-prim); border: 1px solid var(--borde); flex: 0 0 auto; min-width: auto; padding: 11px 16px; }
+.btn-whatsapp     { background: #25d366; color: #fff; }
+.btn-whatsapp:hover:not(:disabled) { background: #1ebe5d; }
+.btn-whatsapp.trabajando { opacity: 0.7; }
+
+.aviso {
+  max-width: 420px; margin: 12px auto 0; padding: 10px 14px; border-radius: 8px;
+  font-size: 12px; text-align: center; display: none;
+}
+.aviso.mostrar { display: block; }
+.aviso.info { background: var(--azul-suave); color: var(--azul-claro); }
+.aviso.error { background: var(--rojo-suave); color: var(--rojo); }
+.aviso.ok { background: var(--verde-suave); color: var(--verde); }
+
+.pie-pagina { text-align: center; margin-top: 28px; font-size: 11px; color: var(--texto-sec); }
+
+@media (max-width: 420px) {
+  .rep-metricas { grid-template-columns: repeat(2, 1fr); }
+}
+</style>
+</head>
+<body>
+
+<div class="topbar">
+  <div class="topbar-marca">
+    <img src="images/logo-bkp.png" alt="Logo BKP" onerror="this.style.display='none'">
+    BKP <span>CONDUCTORES</span>
+  </div>
+</div>
+
+<div class="cabecera">
+  <div class="cabecera-marca">BKP Conductores</div>
+  <div class="cabecera-titulo">Reporte para WhatsApp</div>
+  <div class="cabecera-sub" id="fecha-hoy"></div>
+</div>
+
+<div id="estado-inicial" class="estado-carga">
+  <div class="spinner"></div>
+  Cargando registros de hoy...
+</div>
+
+<div id="zona-reporte" style="display:none;">
+  <div class="captura-wrap">
+    <div id="capture-area">
+      <div class="rep-hd">
+        <div class="rep-hd-marca">
+          <img src="images/logo-bkp.png" alt="" onerror="this.style.display='none'">
+          BKP Conductores
+        </div>
+        <div class="rep-hd-titulo">Reporte del día</div>
+        <div class="rep-hd-fecha" id="rep-fecha"></div>
+      </div>
+
+      <div class="rep-metricas" id="rep-metricas"></div>
+
+      <div class="rep-seccion-lbl">Conductores activos hoy</div>
+      <div class="rep-lista" id="rep-lista"></div>
+
+      <div class="rep-inactivos" id="rep-inactivos" style="display:none;"></div>
+
+      <div class="rep-pie">BKP Conductores · Generado automáticamente</div>
+    </div>
+  </div>
+
+  <div class="controles">
+    <button class="btn btn-actualizar" onclick="cargar()" title="Actualizar registros">
+      <i class="ti ti-refresh" style="font-size:15px;" aria-hidden="true"></i>
+    </button>
+    <button class="btn btn-whatsapp" id="btn-compartir" onclick="compartirImagen()">
+      <i class="ti ti-brand-whatsapp" style="font-size:16px;" aria-hidden="true"></i>
+      Compartir por WhatsApp
+    </button>
+  </div>
+
+  <div class="aviso" id="aviso"></div>
+</div>
+
+<div class="pie-pagina">BKP Conductores · Reporte tipo imagen para compartir</div>
+
+<script>
+const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbw8BUbPwGH4fFpJeJpXnJKRph3bbVXEyP8c5rxxlj4zQu-jKAU40sf3nrDnhBvngFjd/exec';
+
+const CONDUCTORES_FIJOS = [
+  { nombre: 'LEONID ALVAREZ',      placa: 'SKF024' },
+  { nombre: 'ESTEBAN MARCHENA',    placa: 'LCN976' },
+  { nombre: 'CARLOS MARIO NIÑO',   placa: 'SKF026' },
+  { nombre: 'JORGE OSPINO',        placa: 'LCN976' },
+];
+
+let todosRegistros = [];
+
+function pad(n) { return String(n).padStart(2, '0'); }
+
+function hoyKey() {
+  const h = new Date();
+  return `${h.getFullYear()}-${pad(h.getMonth()+1)}-${pad(h.getDate())}`;
+}
+
+function horaDesdeTimestamp(ts) {
+  const d = new Date(ts);
+  return `${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
+
+function esc(s) {
+  const d = document.createElement('div');
+  d.textContent = String(s || '');
+  return d.innerHTML;
+}
+
+function iniciales(nombre) {
+  return nombre.trim().split(/\s+/).slice(0, 2).map(p => p[0]).join('').toUpperCase();
+}
+
+function fechaLarga(fecha) {
+  const dias  = ['Domingo','Lunes','Martes','Miércoles','Jueves','Viernes','Sábado'];
+  const meses = ['enero','febrero','marzo','abril','mayo','junio','julio','agosto',
+                 'septiembre','octubre','noviembre','diciembre'];
+  return `${dias[fecha.getDay()]}, ${fecha.getDate()} de ${meses[fecha.getMonth()]} de ${fecha.getFullYear()}`;
+}
+
+function mostrarAviso(msg, tipo) {
+  const el = document.getElementById('aviso');
+  el.textContent = msg;
+  el.className = `aviso mostrar ${tipo}`;
+}
+
+function ocultarAviso() {
+  document.getElementById('aviso').className = 'aviso';
+}
+
+async function cargar() {
+  document.getElementById('estado-inicial').style.display = 'block';
+  document.getElementById('estado-inicial').innerHTML = `<div class="spinner"></div>Cargando registros de hoy...`;
+  document.getElementById('zona-reporte').style.display = 'none';
+  ocultarAviso();
+
+  try {
+    const res = await fetch(APPS_SCRIPT_URL);
+    todosRegistros = await res.json();
+    if (!Array.isArray(todosRegistros)) throw new Error('Formato inesperado');
+    renderReporte();
+    document.getElementById('estado-inicial').style.display = 'none';
+    document.getElementById('zona-reporte').style.display = 'block';
+  } catch (e) {
+    document.getElementById('estado-inicial').innerHTML = `
+      <div class="sin-registros">
+        ⚠️ No se pudo conectar con Google Sheets.<br>
+        <small style="color:#bbb;margin-top:8px;display:block;">${esc(e.message)}</small>
+        <button class="btn btn-actualizar" onclick="cargar()" style="margin-top:16px;display:inline-flex;flex:0 0 auto;">Reintentar</button>
+      </div>`;
+  }
+}
+
+function datosConductor(nombre, porConductor) {
+  const regs = (porConductor[nombre.trim()] || []).slice().sort((a, b) => a.timestamp.localeCompare(b.timestamp));
+  const inicio  = regs.find(r => r.tipo === 'Inicio jornada');
+  const fin     = regs.find(r => r.tipo === 'Fin jornada');
+  const paradas = regs.filter(r => r.tipo === 'Llegada a parada' || r.tipo === 'Salida de parada');
+
+  let duracion = null;
+  if (inicio && fin) {
+    const mins = Math.round((new Date(fin.timestamp) - new Date(inicio.timestamp)) / 60000);
+    const h = Math.floor(mins / 60), m = mins % 60;
+    duracion = h > 0 ? `${h}h ${m}m` : `${m}m`;
+  }
+
+  let estadoKey = 'sin';
+  if (regs.length === 0)    estadoKey = 'sin';
+  else if (inicio && fin)   estadoKey = 'completa';
+  else if (inicio && !fin)  estadoKey = 'ruta';
+  else                      estadoKey = 'parcial';
+
+  return { regs, inicio, fin, paradas, duracion, estadoKey };
+}
+
+function renderReporte() {
+  const hoy = hoyKey();
+  const ahora = new Date();
+  const registrosHoy = todosRegistros.filter(r => String(r.fecha).slice(0,10) === hoy);
+
+  const porConductor = {};
+  registrosHoy.forEach(r => {
+    const nombre = r.conductor.trim();
+    if (!porConductor[nombre]) porConductor[nombre] = [];
+    porConductor[nombre].push(r);
+  });
+
+  document.getElementById('fecha-hoy').textContent = fechaLarga(ahora);
+  document.getElementById('rep-fecha').textContent = `${fechaLarga(ahora)} · ${pad(ahora.getHours())}:${pad(ahora.getMinutes())}`;
+
+  const activos = [];
+  const inactivos = [];
+  const infoPorConductor = {};
+  CONDUCTORES_FIJOS.forEach(c => {
+    const d = datosConductor(c.nombre, porConductor);
+    infoPorConductor[c.nombre] = d;
+    if (d.estadoKey === 'sin') inactivos.push(c);
+    else activos.push(c);
+  });
+
+  let primerInicio = null, ultimoFin = null;
+  activos.forEach(c => {
+    const d = infoPorConductor[c.nombre];
+    if (d.inicio) {
+      const t = new Date(d.inicio.timestamp);
+      if (!primerInicio || t < primerInicio.t) primerInicio = { t, c };
+    }
+    if (d.fin) {
+      const t = new Date(d.fin.timestamp);
+      if (!ultimoFin || t > ultimoFin.t) ultimoFin = { t, c };
+    }
+  });
+
+  document.getElementById('rep-metricas').innerHTML = `
+    <div class="rep-metrica">
+      <div class="rep-metrica-val">${activos.length}</div>
+      <div class="rep-metrica-lbl">Activos</div>
+    </div>
+    <div class="rep-metrica">
+      <div class="rep-metrica-val">${primerInicio ? horaDesdeTimestamp(primerInicio.t) : '—'}</div>
+      <div class="rep-metrica-lbl">1er inicio</div>
+    </div>
+    <div class="rep-metrica">
+      <div class="rep-metrica-val">${ultimoFin ? horaDesdeTimestamp(ultimoFin.t) : '—'}</div>
+      <div class="rep-metrica-lbl">Último fin</div>
+    </div>
+    <div class="rep-metrica">
+      <div class="rep-metrica-val">${registrosHoy.length}</div>
+      <div class="rep-metrica-lbl">Registros</div>
+    </div>`;
+
+  const lista = document.getElementById('rep-lista');
+  lista.innerHTML = '';
+
+  if (activos.length === 0) {
+    lista.innerHTML = `<div style="text-align:center;color:var(--texto-sec);font-size:12px;padding:10px 0;">Sin registros hoy todavía.</div>`;
+  }
+
+  activos.forEach(c => {
+    const d = infoPorConductor[c.nombre];
+    const estadoClase = d.estadoKey; // completa | ruta | parcial
+    const estadoTexto = estadoClase === 'completa' ? 'Jornada completa'
+                       : estadoClase === 'ruta' ? 'En ruta'
+                       : 'Sin inicio';
+
+    let notaTxt;
+    if (d.estadoKey === 'completa') notaTxt = `${d.paradas.length} parada${d.paradas.length !== 1 ? 's' : ''} · ${d.duracion}`;
+    else if (d.estadoKey === 'ruta') notaTxt = `${d.paradas.length} parada${d.paradas.length !== 1 ? 's' : ''} · en curso`;
+    else notaTxt = `${d.regs.length} registro${d.regs.length !== 1 ? 's' : ''}`;
+
+    const horaMostrar = d.fin ? horaDesdeTimestamp(d.fin.timestamp)
+                       : d.inicio ? horaDesdeTimestamp(d.inicio.timestamp)
+                       : '—';
+
+    const fila = document.createElement('div');
+    fila.className = `rep-fila rep-${estadoClase}`;
+    fila.innerHTML = `
+      <div class="rep-avatar av-${estadoClase}">${esc(iniciales(c.nombre))}</div>
+      <div>
+        <div class="rep-nombre">${esc(c.nombre)}<span class="rep-placa">${esc(c.placa)}</span></div>
+        <div class="rep-nota"><i class="ti ti-map-pin" aria-hidden="true" style="font-size:11px;"></i>${esc(notaTxt)}</div>
+      </div>
+      <div class="rep-meta">
+        <div class="rep-hora">${horaMostrar}</div>
+        <div class="rep-estado ${estadoClase}">${estadoTexto}</div>
+      </div>`;
+    lista.appendChild(fila);
+  });
+
+  const inactivosEl = document.getElementById('rep-inactivos');
+  if (inactivos.length > 0) {
+    inactivosEl.style.display = 'block';
+    inactivosEl.innerHTML = `<b>Sin actividad hoy</b>${inactivos.map(c => esc(`${c.nombre} (${c.placa})`)).join(' · ')}`;
+  } else {
+    inactivosEl.style.display = 'none';
+  }
+}
+
+// ── CAPTURA Y COMPARTIR ─────────────────────────────────────
+async function compartirImagen() {
+  const btn = document.getElementById('btn-compartir');
+  const area = document.getElementById('capture-area');
+  ocultarAviso();
+  btn.disabled = true;
+  btn.classList.add('trabajando');
+  const textoOriginal = btn.innerHTML;
+  btn.innerHTML = `<i class="ti ti-loader-2" aria-hidden="true"></i> Generando imagen...`;
+
+  try {
+    const canvas = await html2canvas(area, {
+      backgroundColor: '#1E1E1D',
+      scale: 2,
+      useCORS: true,
+    });
+
+    const blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/png'));
+    if (!blob) throw new Error('No se pudo generar la imagen.');
+
+    const nombreArchivo = `reporte-bkp-${hoyKey()}.png`;
+    const file = new File([blob], nombreArchivo, { type: 'image/png' });
+    const textoCompartir = `Reporte del día — BKP Conductores\n${fechaLarga(new Date())}`;
+
+    if (navigator.canShare && navigator.canShare({ files: [file] })) {
+      await navigator.share({
+        files: [file],
+        title: 'Reporte BKP Conductores',
+        text: textoCompartir,
+      });
+      mostrarAviso('Reporte compartido.', 'ok');
+    } else {
+      descargarImagen(blob, nombreArchivo);
+      const url = `https://wa.me/?text=${encodeURIComponent(textoCompartir + '\n(Adjunta la imagen descargada)')}`;
+      window.open(url, '_blank', 'noopener');
+      mostrarAviso('Tu navegador no permite compartir imágenes directamente: se descargó el PNG y se abrió WhatsApp para que lo adjuntes manualmente.', 'info');
+    }
+  } catch (e) {
+    if (e && e.name === 'AbortError') {
+      // el usuario cerró el panel de compartir, no es un error
+    } else {
+      mostrarAviso(`No se pudo compartir la imagen: ${e.message}`, 'error');
+    }
+  } finally {
+    btn.disabled = false;
+    btn.classList.remove('trabajando');
+    btn.innerHTML = textoOriginal;
+  }
+}
+
+function descargarImagen(blob, nombreArchivo) {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = nombreArchivo;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+}
+
+cargar();
+</script>
+</body>
+</html>
