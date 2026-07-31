@@ -58,6 +58,7 @@ body {
   padding: 0 20px;
   display: flex;
   align-items: center;
+  justify-content: space-between;
 }
 .topbar-marca {
   display: flex; align-items: center; gap: 10px;
@@ -99,6 +100,7 @@ body {
 .btn-excel        { background: var(--verde-suave); color: var(--verde); border: 1px solid var(--verde); }
 .btn-conductor    { background: var(--bg-card); color: var(--texto-sec); border: 1.5px solid var(--borde); }
 .btn-conductor.activo { background: var(--dorado-suave); color: var(--dorado); border-color: var(--dorado); }
+.btn-cerrar-sesion { background: var(--bg-card); color: var(--texto-sec); border: 1px solid var(--borde); }
 
 /* ── FILTROS ── */
 .filtros-row { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; margin-bottom: 20px; }
@@ -368,6 +370,10 @@ body {
     <img src="images/logo-bkp.png" alt="Logo BKP" onerror="this.style.display='none'">
     BKP <span>CONDUCTORES</span>
   </div>
+  <button class="btn btn-cerrar-sesion" onclick="window.location.href = 'index.html';">
+    <i class="ti ti-logout" style="font-size:16px;"></i>
+    Cerrar sesión
+  </button>
 </div>
 
 <div class="cabecera">
