@@ -370,7 +370,7 @@ body {
     <img src="images/logo-bkp.png" alt="Logo BKP" onerror="this.style.display='none'">
     BKP <span>CONDUCTORES</span>
   </div>
-  <button class="btn btn-cerrar-sesion" onclick="window.location.href = 'index.html';">
+  <button class="btn btn-cerrar-sesion" onclick="sessionStorage.removeItem('jvk_sesion_actual'); window.location.href = 'index.html';">
     <i class="ti ti-logout" style="font-size:16px;"></i>
     Cerrar sesión
   </button>
