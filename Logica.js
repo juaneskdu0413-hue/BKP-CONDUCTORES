@@ -104,7 +104,7 @@ function entrarConSesion() {
     // Admin: solo ve el Panel de Coordinación
     document.getElementById('tab-conductor').style.display = 'none';
     document.getElementById('tab-panel').style.display = 'inline-block';
-    cambiarVista('panel');
+    window.location.href = 'resumen.html';
   } else {
     // Conductor: solo ve su formulario de registro, con su nombre/placa fijos
     document.getElementById('tab-conductor').style.display = 'inline-block';
