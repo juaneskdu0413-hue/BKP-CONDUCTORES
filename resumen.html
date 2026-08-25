@@ -1292,11 +1292,23 @@ function descargarExcel() {
 
   const desde = xFiltros.desde || 'inicio';
   const hasta = xFiltros.hasta || hoyKey();
-  const nombreArchivo = `BKP_Conductores_Informe_${desde}_al_${hasta}.xlsx`;
+  const nombreArchivo = `BKP_Liquidacion_${desde}_al_${hasta}.xlsx`;
 
   // ══════════════════════════════════════════════════════════════
   // DATOS (compartidos por la versión con estilos y el fallback plano)
   // ══════════════════════════════════════════════════════════════
+  const DIAS_ES = ['Domingo','Lunes','Martes','Miércoles','Jueves','Viernes','Sábado'];
+  const diaSemana = fechaStr => {
+    const [y, m, d] = fechaStr.split('-').map(Number);
+    return DIAS_ES[new Date(y, m - 1, d).getDay()];
+  };
+  const formatDuracion = mins => `${Math.floor(mins / 60)}h ${pad(mins % 60)}m`;
+  const promedioHHMM = arr => {
+    if (!arr.length) return '—';
+    const avg = Math.round(arr.reduce((a, b) => a + b, 0) / arr.length);
+    return `${pad(Math.floor(avg / 60))}:${pad(avg % 60)}`;
+  };
+
   const porConductor = {};
   regs.forEach(r => {
     const nombre = r.conductor.trim();
@@ -1306,300 +1318,244 @@ function descargarExcel() {
     porConductor[nombre][fecha].push(r);
   });
 
-  const promedioHHMM = arr => {
-    if (!arr.length) return '—';
-    const avg = Math.round(arr.reduce((a,b) => a+b, 0) / arr.length);
-    return `${pad(Math.floor(avg/60))}:${pad(avg%60)}`;
-  };
-
-  const calcularFila = (nombre, placa, diasObj) => {
-    const dias = Object.keys(diasObj);
-    if (!dias.length) return [nombre, placa, 0, '—', '—', 0, '—'];
-    let mInicio = [], mFin = [], paradas = 0, minsTrab = 0;
-    dias.forEach(fecha => {
-      const rd  = diasObj[fecha];
-      const ini = rd.find(r => r.tipo === 'Inicio jornada');
-      const fin = rd.find(r => r.tipo === 'Fin jornada');
-      paradas  += rd.filter(r => r.tipo === 'Llegada a parada').length;
-      if (ini) { const d = new Date(ini.timestamp); mInicio.push(d.getHours()*60 + d.getMinutes()); }
-      if (fin) { const d = new Date(fin.timestamp);  mFin.push(d.getHours()*60 + d.getMinutes()); }
-      if (ini && fin) {
-        const diff = Math.round((new Date(fin.timestamp) - new Date(ini.timestamp)) / 60000);
-        if (diff > 0) minsTrab += diff;
-      }
-    });
-    const totalHoras = minsTrab > 0 ? `${Math.floor(minsTrab/60)}h ${minsTrab%60}m` : '—';
-    return [nombre, placa, dias.length, promedioHHMM(mInicio), promedioHHMM(mFin), paradas, totalHoras];
-  };
-
-  const entradasConductor = CONDUCTORES_FIJOS.map(c =>
-    ({ nombre: c.nombre.trim(), placa: c.placa, dias: porConductor[c.nombre.trim()] || {} })
-  );
-  const nombresEnFijos = new Set(CONDUCTORES_FIJOS.map(c => c.nombre.trim()));
-  Object.keys(porConductor).sort().forEach(nombre => {
-    if (!nombresEnFijos.has(nombre)) {
-      const primeraFecha = Object.keys(porConductor[nombre])[0];
-      const placa = porConductor[nombre][primeraFecha][0].placa;
-      entradasConductor.push({ nombre, placa, dias: porConductor[nombre] });
-    }
-  });
-
-  // ── KPIs ejecutivos ──
-  const totalRegistros     = regs.length;
-  const conductoresActivos = new Set(regs.map(r => r.conductor.trim())).size;
-  const regsConGps         = regs.filter(r => r.lat).length;
-  const regsSinGps         = totalRegistros - regsConGps;
-  const gpsCoberturaPct    = totalRegistros ? Math.round(regsConGps / totalRegistros * 100) : 0;
-  const diasCubiertos      = new Set(regs.map(r => String(r.fecha).slice(0,10))).size;
-  const promedioPorDia     = diasCubiertos ? (totalRegistros / diasCubiertos).toFixed(1) : '0';
-
-  // ── Rendimiento por conductor (con % GPS) + totales ──
-  let totalDiasTrab = 0, totalParadas = 0, totalMinsTrab = 0;
-  Object.values(porConductor).forEach(diasObj => {
-    const dias = Object.keys(diasObj);
-    totalDiasTrab += dias.length;
-    dias.forEach(fecha => {
-      const rd = diasObj[fecha];
-      totalParadas += rd.filter(r => r.tipo === 'Llegada a parada').length;
-      const ini = rd.find(r => r.tipo === 'Inicio jornada');
-      const fin = rd.find(r => r.tipo === 'Fin jornada');
-      if (ini && fin) {
-        const diff = Math.round((new Date(fin.timestamp) - new Date(ini.timestamp)) / 60000);
-        if (diff > 0) totalMinsTrab += diff;
-      }
-    });
-  });
-  const totalHorasTrab = totalMinsTrab > 0 ? `${Math.floor(totalMinsTrab/60)}h ${totalMinsTrab%60}m` : '—';
-  const totalGpsPct = totalRegistros ? Math.round(regsConGps / totalRegistros * 100) : 0;
-
-  const filasConductoresDash = entradasConductor.map(e => {
-    const base   = calcularFila(e.nombre, e.placa, e.dias);
-    const all    = Object.values(e.dias).flat();
-    const gpsPct = all.length ? Math.round(all.filter(r => r.lat).length / all.length * 100) : 0;
-    return [...base, `${gpsPct}%`];
-  });
-  const filaTotalesConductores = ['TOTAL', '', totalDiasTrab, '—', '—', totalParadas, totalHorasTrab, `${totalGpsPct}%`];
-
-  // ── Distribución por tipo ──
-  const TIPOS = ['Inicio jornada', 'Llegada a parada', 'Salida de parada', 'Fin jornada'];
-  const conteoTipos = TIPOS.map(t => regs.filter(r => r.tipo === t).length);
-
-  // ── Datos para la gráfica de barras (registros por conductor) ──
-  const conductoresBar = entradasConductor.map(e => ({
-    nombre: e.nombre,
-    total: Object.values(e.dias).flat().length,
-  }));
-
-  // ── Hoja Registros: filas ──
-  const cabRegistros = ['Fecha','Hora','Conductor','Placa','Tipo de registro','Nota','Latitud','Longitud','Link mapa'];
-  const filasRegistros = regs.map(r => {
-    const d    = new Date(r.timestamp);
-    const hora = `${pad(d.getHours())}:${pad(d.getMinutes())}`;
-    return [
-      String(r.fecha).slice(0,10),
-      hora,
-      r.conductor.trim(),
-      r.placa,
-      r.tipo,
-      r.nota,
-      r.lat  ? Number(r.lat)  : '',
-      r.lng  ? Number(r.lng)  : '',
-      r.lat  ? `https://www.google.com/maps?q=${r.lat},${r.lng}` : '',
-    ];
-  });
-
-  // ── Hoja Por conductor: filas ──
-  const cabPorConductor = ['Conductor','Placa','Días trabajados','Prom. hora inicio','Prom. hora fin','Total paradas (llegadas)','Total horas trabajadas'];
-  const filasPorConductor = entradasConductor.map(e => calcularFila(e.nombre, e.placa, e.dias));
-  const filaTotalPorConductor = [
-    'TOTAL', '',
-    filasPorConductor.reduce((a, f) => a + f[2], 0), '—', '—',
-    filasPorConductor.reduce((a, f) => a + f[5], 0),
-    totalHorasTrab,
+  const nombresFijos        = CONDUCTORES_FIJOS.map(c => c.nombre.trim());
+  const nombresConActividad = Object.keys(porConductor);
+  const ordenNombres = [
+    ...nombresFijos.filter(n => nombresConActividad.includes(n)),
+    ...nombresConActividad.filter(n => !nombresFijos.includes(n)).sort(),
   ];
 
-  // ── Hoja Por día: filas ──
-  const porDia = {};
-  regs.forEach(r => {
-    const f = String(r.fecha).slice(0,10);
-    if (!porDia[f]) porDia[f] = [];
-    porDia[f].push(r);
+  // ── Bloques por conductor: detalle diario + KPIs ──
+  const bloques = ordenNombres.map(nombre => {
+    const cf      = CONDUCTORES_FIJOS.find(c => c.nombre.trim() === nombre);
+    const diasObj = porConductor[nombre];
+    const fechas  = Object.keys(diasObj).sort();
+    const placa   = cf ? cf.placa : diasObj[fechas[0]][0].placa;
+
+    let minsTotales = 0, diasConHoras = 0;
+    const mInicioList = [], mFinList = [];
+
+    const filasDias = fechas.map(fecha => {
+      const rd = diasObj[fecha].slice().sort((a, b) => a.timestamp.localeCompare(b.timestamp));
+      const inicios = rd.filter(r => r.tipo === 'Inicio jornada');
+      const fines   = rd.filter(r => r.tipo === 'Fin jornada');
+      const inicio  = inicios.length ? inicios.reduce((a, b) => a.timestamp < b.timestamp ? a : b) : null;
+      const fin     = fines.length   ? fines.reduce((a, b)   => a.timestamp > b.timestamp ? a : b) : null;
+
+      if (inicio) { const d = new Date(inicio.timestamp); mInicioList.push(d.getHours()*60 + d.getMinutes()); }
+      if (fin)    { const d = new Date(fin.timestamp);    mFinList.push(d.getHours()*60 + d.getMinutes()); }
+
+      let duracionTxt = '—', horasDec = '—';
+      if (inicio && fin) {
+        const mins = Math.round((new Date(fin.timestamp) - new Date(inicio.timestamp)) / 60000);
+        if (mins > 0) {
+          duracionTxt = formatDuracion(mins);
+          horasDec = Math.round(mins / 60 * 100) / 100;
+          minsTotales += mins;
+          diasConHoras++;
+        }
+      }
+
+      return {
+        conductor: nombre, placa, fecha, dia: diaSemana(fecha),
+        inicio: inicio ? horaDesdeTimestamp(inicio.timestamp) : '—',
+        fin: fin ? horaDesdeTimestamp(fin.timestamp) : '—',
+        duracion: duracionTxt, horasDec,
+      };
+    });
+
+    const horasDecTotal = minsTotales > 0 ? Math.round(minsTotales / 60 * 100) / 100 : 0;
+    const promHDia      = diasConHoras ? Math.round((horasDecTotal / diasConHoras) * 100) / 100 : 0;
+
+    return {
+      nombre, placa,
+      diasTrabajados: fechas.length,
+      minsTotales,
+      totalHorasTxt: minsTotales > 0 ? formatDuracion(minsTotales) : '—',
+      horasDecTotal,
+      promHDia,
+      horaInicioProm: promedioHHMM(mInicioList),
+      horaFinProm: promedioHHMM(mFinList),
+      filasDias,
+    };
   });
-  const diasOrdenados = Object.keys(porDia).sort();
-  const cabPorDia = ['Fecha','Total registros','Con GPS','Sin GPS','Conductores activos','Inicio más temprano','Fin más tardío'];
-  const filasPorDia = diasOrdenados.map(f => {
-    const rd = porDia[f];
-    const conGps = rd.filter(r => r.lat).length;
-    const inicios = rd.filter(r => r.tipo === 'Inicio jornada').map(r => r.timestamp).sort();
-    const fines   = rd.filter(r => r.tipo === 'Fin jornada').map(r => r.timestamp).sort();
-    return [
-      f,
-      rd.length,
-      conGps,
-      rd.length - conGps,
-      new Set(rd.map(r => r.conductor.trim())).size,
-      inicios.length ? horaDesdeTimestamp(inicios[0]) : '—',
-      fines.length ? horaDesdeTimestamp(fines[fines.length - 1]) : '—',
-    ];
+
+  const totalGeneral = bloques.reduce((acc, b) => {
+    acc.dias += b.diasTrabajados;
+    acc.mins += b.minsTotales;
+    return acc;
+  }, { dias: 0, mins: 0 });
+  const totalGeneralHorasDec = totalGeneral.mins > 0 ? Math.round(totalGeneral.mins / 60 * 100) / 100 : 0;
+  const totalGeneralHorasTxt = totalGeneral.mins > 0 ? formatDuracion(totalGeneral.mins) : '—';
+  const totalGeneralProm     = totalGeneral.dias ? Math.round((totalGeneralHorasDec / totalGeneral.dias) * 100) / 100 : 0;
+
+  // ── Hoja "Resumen Conductores": filas ──
+  const cabResumen = ['CONDUCTOR','PLACA','DÍAS TRAB.','HORA INICIO PROM.','HORA FIN PROM.','TOTAL HORAS','HORAS DEC.','PROM. H/DÍA'];
+  const filasResumen = bloques.map(b => [b.nombre, b.placa, b.diasTrabajados, b.horaInicioProm, b.horaFinProm, b.totalHorasTxt, b.horasDecTotal, b.promHDia]);
+  const filaTotalFlota = ['TOTAL FLOTA', '', totalGeneral.dias, '—', '—', totalGeneralHorasTxt, totalGeneralHorasDec, totalGeneralProm];
+
+  // ── Hoja "Registros": filas ──
+  const cabRegistrosHdr = ['FECHA','HORA','CONDUCTOR','PLACA','TIPO','NOTA','LATITUD','LONGITUD','LINK MAPA'];
+  const filasRegistrosData = regs.slice().sort((a, b) => a.timestamp.localeCompare(b.timestamp)).map(r => {
+    const d = new Date(r.timestamp);
+    return {
+      fecha: String(r.fecha).slice(0,10),
+      hora: `${pad(d.getHours())}:${pad(d.getMinutes())}`,
+      conductor: r.conductor.trim(),
+      placa: r.placa,
+      tipo: r.tipo,
+      nota: r.nota || '',
+      lat: r.lat ? Number(r.lat) : '',
+      lng: r.lng ? Number(r.lng) : '',
+      link: r.lat ? `https://www.google.com/maps?q=${r.lat},${r.lng}` : '',
+    };
   });
+  const filasReg = filasRegistrosData.map(f => [f.fecha, f.hora, f.conductor, f.placa, f.tipo, f.nota, f.lat, f.lng, f.link]);
 
   try {
     // ══════════════════════════════════════════════════════════════
     // VERSIÓN CON ESTILOS (negro / dorado BKP)
     // ══════════════════════════════════════════════════════════════
-    const NEGRO = '111110', CARD = '1E1E1D', ALT = '111110', DORADO = 'C9A84C',
-          DORADO_SUAVE = '252318', BLANCO = 'F0EDE6', GRIS = '8A8780',
-          VERDE = '2D9E6B', AZUL = '5B9BD5', AMBAR = 'C47A00', ROJO = 'C0392B';
+    const NEGRO = '111110', CARD = '1E1E1D', CARD2 = '252318', DORADO = 'C9A84C',
+          TEXTO = 'F0EDE6', GRIS = '8A8780', VERDE = '2D9E6B', ROJO = 'C0392B', AZUL = '5B9BD5';
 
-    const estTitulo     = { font: { bold: true, sz: 18, color: { rgb: DORADO } }, fill: { fgColor: { rgb: NEGRO } }, alignment: { horizontal: 'center', vertical: 'center' } };
-    const estSeccion     = { font: { bold: true, sz: 12, color: { rgb: DORADO } }, fill: { fgColor: { rgb: CARD } } };
-    const estHeaderTabla = { font: { bold: true, color: { rgb: DORADO } }, fill: { fgColor: { rgb: CARD } } };
-    const estEtiqueta    = { font: { color: { rgb: GRIS } } };
-    const estValor       = { font: { bold: true, color: { rgb: DORADO } } };
-    const estTotales     = { font: { bold: true, color: { rgb: DORADO } }, fill: { fgColor: { rgb: DORADO_SUAVE } } };
-    const estDato        = fondo => ({ font: { color: { rgb: BLANCO } }, fill: { fgColor: { rgb: fondo } } });
+    const estTitulo      = { font: { bold: true, sz: 18, color: { rgb: DORADO } }, fill: { fgColor: { rgb: NEGRO } }, alignment: { horizontal: 'center', vertical: 'center' } };
+    const estSubtitulo   = { font: { color: { rgb: GRIS } }, fill: { fgColor: { rgb: NEGRO } } };
+    const estBanner      = { font: { bold: true, sz: 12, color: { rgb: DORADO } }, fill: { fgColor: { rgb: CARD } } };
+    const estHeader      = { font: { bold: true, color: { rgb: DORADO } }, fill: { fgColor: { rgb: CARD } } };
+    const estDato         = fondo => ({ font: { color: { rgb: TEXTO } }, fill: { fgColor: { rgb: fondo } } });
+    const estSubtotal     = { font: { bold: true, color: { rgb: DORADO } }, fill: { fgColor: { rgb: CARD2 } } };
+    const estTotalGeneral = { font: { bold: true, color: { rgb: NEGRO } }, fill: { fgColor: { rgb: DORADO } } };
 
     const wb = XLSX.utils.book_new();
 
-    // ── HOJA 1: Dashboard (construida celda por celda) ──
-    const ws = {};
-    const put = (r, c, v, s) => {
+    // ── HOJA 1: Liquidación (construida celda por celda) ──
+    const ws1 = {};
+    const put1 = (r, c, v, s) => {
       const addr = XLSX.utils.encode_cell({ r, c });
-      ws[addr] = { v, t: typeof v === 'number' ? 'n' : 's' };
-      if (s) ws[addr].s = s;
+      ws1[addr] = { v, t: typeof v === 'number' ? 'n' : 's' };
+      if (s) ws1[addr].s = s;
     };
-    const banner = (r, texto) => {
-      put(r, 0, texto, estSeccion);
-      for (let c = 1; c < 9; c++) put(r, c, '', { fill: { fgColor: { rgb: CARD } } });
+    const bannerFull = (r, texto) => {
+      put1(r, 0, texto, estBanner);
+      for (let c = 1; c < 8; c++) put1(r, c, '', { fill: { fgColor: { rgb: CARD } } });
     };
 
-    const filasTitulo = [], filasHeader = [], filasDatos = [];
     let fila = 0;
+    put1(fila, 0, 'LIQUIDACIÓN DE JORNADAS', estTitulo);
+    for (let c = 1; c < 8; c++) put1(fila, c, '', { fill: { fgColor: { rgb: NEGRO } } });
+    const mergeTitulo = { s: { r: fila, c: 0 }, e: { r: fila, c: 7 } };
+    fila++;
 
-    put(fila, 0, 'BKP CONDUCTORES — INFORME DE OPERACIONES', estTitulo);
-    for (let c = 1; c < 9; c++) put(fila, c, '', { fill: { fgColor: { rgb: NEGRO } } });
-    filasTitulo.push(fila); fila++;                               // fila 1
+    put1(fila, 0, `Período: ${desde} al ${hasta}`, estSubtitulo);
+    for (let c = 1; c < 8; c++) put1(fila, c, '', { fill: { fgColor: { rgb: NEGRO } } });
+    fila++;
+    fila++; // vacía
 
-    put(fila, 0, `Periodo: ${desde} al ${hasta}`, estEtiqueta); fila++;   // fila 2
-    fila++;                                                        // fila 3 (vacía)
-    put(fila, 0, `Generado: ${fechaLarga(new Date())} — ${pad(new Date().getHours())}:${pad(new Date().getMinutes())}`, estEtiqueta); fila++; // fila 4
-    fila++;                                                        // fila 5 (vacía)
-
-    banner(fila, 'RESUMEN EJECUTIVO'); fila++;                     // fila 6
-
-    const kpis = [
-      ['Total de registros', totalRegistros],
-      ['Conductores activos', conductoresActivos],
-      ['Registros con GPS', regsConGps],
-      ['Registros sin GPS', regsSinGps],
-      ['% cobertura GPS', `${gpsCoberturaPct}%`],
-      ['Días cubiertos', diasCubiertos],
-      ['Promedio registros/día', promedioPorDia],
-    ];
-    kpis.forEach(k => { put(fila, 0, k[0], estEtiqueta); put(fila, 1, k[1], estValor); fila++; }); // filas 7-13
-
-    fila++;                                                        // fila 14 (vacía)
-    banner(fila, 'RENDIMIENTO POR CONDUCTOR'); fila++;              // fila 15
-
-    ['Conductor','Placa','Días','Hora inicio prom.','Hora fin prom.','Paradas','Horas trabajadas','% GPS']
-      .forEach((h, c) => put(fila, c, h, estHeaderTabla));
-    filasHeader.push(fila); fila++;                                 // fila 16
-
-    filasConductoresDash.forEach((row, i) => {
-      const fondo = i % 2 === 0 ? ALT : CARD;
-      row.forEach((v, c) => put(fila, c, v, estDato(fondo)));
-      filasDatos.push(fila); fila++;
+    bannerFull(fila, 'RESUMEN POR CONDUCTOR'); fila++;
+    ['CONDUCTOR','DÍAS TRAB.','TOTAL HORAS','HORAS DEC.','PROM. H/DÍA'].forEach((h, c) => put1(fila, c, h, estHeader));
+    fila++;
+    bloques.forEach((b, i) => {
+      const fondo = i % 2 === 0 ? NEGRO : CARD;
+      put1(fila, 0, b.nombre, estDato(fondo));
+      put1(fila, 1, b.diasTrabajados, estDato(fondo));
+      put1(fila, 2, b.totalHorasTxt, estDato(fondo));
+      put1(fila, 3, b.horasDecTotal, estDato(fondo));
+      put1(fila, 4, b.promHDia, estDato(fondo));
+      fila++;
     });
-    filaTotalesConductores.forEach((v, c) => put(fila, c, v, estTotales));
-    filasDatos.push(fila); fila++;
+    fila++; // vacía
 
-    fila++;                                                        // vacía
-    banner(fila, 'DISTRIBUCIÓN DE ACTIVIDAD'); fila++;
+    bannerFull(fila, 'DETALLE DIARIO'); fila++;
+    ['CONDUCTOR','PLACA','FECHA','DÍA','INICIO','FIN','DURACIÓN','HORAS DEC.'].forEach((h, c) => put1(fila, c, h, estHeader));
+    fila++;
 
-    ['Tipo', 'Cantidad', '% del total'].forEach((h, c) => put(fila, c, h, estHeaderTabla));
-    filasHeader.push(fila); fila++;
-
-    const coloresTipo = { 'Inicio jornada': VERDE, 'Llegada a parada': AZUL, 'Salida de parada': DORADO, 'Fin jornada': ROJO };
-    TIPOS.forEach((t, i) => {
-      const pct = totalRegistros ? Math.round(conteoTipos[i] / totalRegistros * 100) : 0;
-      const estTipo = { font: { color: { rgb: coloresTipo[t] } } };
-      put(fila, 0, t, estTipo); put(fila, 1, conteoTipos[i], estTipo); put(fila, 2, `${pct}%`, estTipo);
-      filasDatos.push(fila); fila++;
-    });
-
-    fila++;                                                        // vacía
-    banner(fila, 'GRÁFICA DE BARRAS — REGISTROS POR CONDUCTOR'); fila++;
-
-    ['Conductor', 'Registros', 'Gráfica'].forEach((h, c) => put(fila, c, h, estHeaderTabla));
-    filasHeader.push(fila); fila++;
-
-    const maxBar = Math.max(1, ...conductoresBar.map(c => c.total));
-    conductoresBar.forEach(cb => {
-      const esLider = cb.total === maxBar && cb.total > 0;
-      const barLen  = cb.total > 0 ? Math.max(1, Math.round((cb.total / maxBar) * 20)) : 0;
-      put(fila, 0, cb.nombre, { font: { color: { rgb: BLANCO } } });
-      put(fila, 1, cb.total, { font: { bold: true, color: { rgb: DORADO } } });
-      put(fila, 2, '█'.repeat(barLen), {
-        font: { color: { rgb: esLider ? NEGRO : DORADO } },
-        fill: { fgColor: { rgb: esLider ? DORADO : CARD } },
+    let filaIdx = 0;
+    bloques.forEach(b => {
+      b.filasDias.forEach(f => {
+        const fondo = filaIdx % 2 === 0 ? NEGRO : CARD;
+        put1(fila, 0, f.conductor, estDato(fondo));
+        put1(fila, 1, f.placa, estDato(fondo));
+        put1(fila, 2, f.fecha, estDato(fondo));
+        put1(fila, 3, f.dia, estDato(fondo));
+        put1(fila, 4, f.inicio, estDato(fondo));
+        put1(fila, 5, f.fin, estDato(fondo));
+        put1(fila, 6, f.duracion, estDato(fondo));
+        put1(fila, 7, f.horasDec, estDato(fondo));
+        fila++; filaIdx++;
       });
-      filasDatos.push(fila); fila++;
+      put1(fila, 0, `SUBTOTAL — ${b.nombre}`, estSubtotal);
+      put1(fila, 1, b.placa, estSubtotal);
+      put1(fila, 2, '', estSubtotal);
+      put1(fila, 3, '', estSubtotal);
+      put1(fila, 4, '', estSubtotal);
+      put1(fila, 5, '', estSubtotal);
+      put1(fila, 6, b.totalHorasTxt, estSubtotal);
+      put1(fila, 7, b.horasDecTotal, estSubtotal);
+      fila++;
+      fila++; // separador visual entre conductores
     });
 
-    ws['!ref'] = XLSX.utils.encode_range({ s: { r: 0, c: 0 }, e: { r: fila - 1, c: 8 } });
-    ws['!merges'] = [{ s: { r: 0, c: 0 }, e: { r: 0, c: 8 } }];
-    ws['!cols'] = [{wch:38},{wch:10},{wch:8},{wch:16},{wch:14},{wch:10},{wch:18},{wch:10},{wch:14}];
-    const alturas = [];
-    filasTitulo.forEach(r => alturas[r] = { hpx: 45 });
-    filasHeader.forEach(r => alturas[r] = { hpx: 28 });
-    filasDatos.forEach(r => { if (!alturas[r]) alturas[r] = { hpx: 22 }; });
-    ws['!rows'] = alturas;
+    put1(fila, 0, 'TOTAL GENERAL', estTotalGeneral);
+    put1(fila, 1, '', estTotalGeneral);
+    put1(fila, 2, '', estTotalGeneral);
+    put1(fila, 3, '', estTotalGeneral);
+    put1(fila, 4, '', estTotalGeneral);
+    put1(fila, 5, '', estTotalGeneral);
+    put1(fila, 6, totalGeneralHorasTxt, estTotalGeneral);
+    put1(fila, 7, totalGeneralHorasDec, estTotalGeneral);
+    fila++;
 
-    XLSX.utils.book_append_sheet(wb, ws, '📊 Dashboard');
+    ws1['!ref']    = XLSX.utils.encode_range({ s: { r: 0, c: 0 }, e: { r: fila - 1, c: 7 } });
+    ws1['!merges'] = [mergeTitulo];
+    ws1['!cols']   = [{wch:35},{wch:10},{wch:14},{wch:12},{wch:10},{wch:10},{wch:14},{wch:12}];
+    ws1['!rows']   = [{ hpx: 32 }];
+    XLSX.utils.book_append_sheet(wb, ws1, 'Liquidación');
 
-    // ── Helper para estilizar hojas construidas con aoa_to_sheet ──
-    const estilizarTabla = (hoja, numCols, colorFilaFn) => {
-      for (let c = 0; c < numCols; c++) {
-        const addr = XLSX.utils.encode_cell({ r: 0, c });
-        if (hoja[addr]) hoja[addr].s = estHeaderTabla;
+    // ── HOJA 2: Resumen Conductores ──
+    const ws2 = XLSX.utils.aoa_to_sheet([cabResumen, ...filasResumen, filaTotalFlota]);
+    ws2['!cols'] = [{wch:28},{wch:10},{wch:12},{wch:18},{wch:16},{wch:16},{wch:14},{wch:14}];
+    for (let c = 0; c < cabResumen.length; c++) {
+      const addr = XLSX.utils.encode_cell({ r: 0, c });
+      if (ws2[addr]) ws2[addr].s = estHeader;
+    }
+    filasResumen.forEach((_, i) => {
+      const fondo = i % 2 === 0 ? NEGRO : CARD;
+      for (let c = 0; c < cabResumen.length; c++) {
+        const addr = XLSX.utils.encode_cell({ r: i + 1, c });
+        if (ws2[addr]) ws2[addr].s = estDato(fondo);
       }
-      const rango = XLSX.utils.decode_range(hoja['!ref']);
-      for (let r = 1; r <= rango.e.r; r++) {
-        const fondo = (r - 1) % 2 === 0 ? ALT : CARD;
-        const estiloExtra = colorFilaFn ? colorFilaFn(r - 1) : null;
-        for (let c = 0; c < numCols; c++) {
-          const addr = XLSX.utils.encode_cell({ r, c });
-          if (hoja[addr]) hoja[addr].s = estiloExtra
-            ? { font: { color: { rgb: estiloExtra } }, fill: { fgColor: { rgb: fondo } } }
-            : estDato(fondo);
+    });
+    const rTotalFlota = filasResumen.length + 1;
+    for (let c = 0; c < cabResumen.length; c++) {
+      const addr = XLSX.utils.encode_cell({ r: rTotalFlota, c });
+      if (ws2[addr]) ws2[addr].s = estTotalGeneral;
+    }
+    XLSX.utils.book_append_sheet(wb, ws2, 'Resumen Conductores');
+
+    // ── HOJA 3: Registros ──
+    const ws3 = XLSX.utils.aoa_to_sheet([cabRegistrosHdr, ...filasReg]);
+    ws3['!cols'] = [{wch:12},{wch:8},{wch:24},{wch:9},{wch:20},{wch:45},{wch:12},{wch:12},{wch:48}];
+    const colorTipo = { 'Inicio jornada': VERDE, 'Llegada a parada': AZUL, 'Salida de parada': DORADO, 'Fin jornada': ROJO };
+    for (let c = 0; c < cabRegistrosHdr.length; c++) {
+      const addr = XLSX.utils.encode_cell({ r: 0, c });
+      if (ws3[addr]) ws3[addr].s = estHeader;
+    }
+    filasRegistrosData.forEach((f, i) => {
+      const fondo = i % 2 === 0 ? NEGRO : CARD;
+      for (let c = 0; c < cabRegistrosHdr.length; c++) {
+        const addr = XLSX.utils.encode_cell({ r: i + 1, c });
+        if (!ws3[addr]) continue;
+        if (c === 3) {
+          ws3[addr].s = { font: { color: { rgb: DORADO }, name: 'Consolas', bold: true }, fill: { fgColor: { rgb: fondo } } };
+        } else if (c === 4) {
+          ws3[addr].s = { font: { color: { rgb: colorTipo[f.tipo] || TEXTO }, bold: true }, fill: { fgColor: { rgb: fondo } } };
+        } else {
+          ws3[addr].s = estDato(fondo);
         }
       }
-      hoja['!rows'] = [{ hpx: 28 }];
-    };
-
-    // ── HOJA 2: Registros ──
-    const ws1 = XLSX.utils.aoa_to_sheet([cabRegistros, ...filasRegistros]);
-    ws1['!cols'] = [{wch:12},{wch:7},{wch:30},{wch:8},{wch:20},{wch:45},{wch:12},{wch:12},{wch:50}];
-    estilizarTabla(ws1, cabRegistros.length, i => (regs[i].lat ? VERDE : AMBAR));
-    XLSX.utils.book_append_sheet(wb, ws1, '📋 Registros');
-
-    // ── HOJA 3: Por conductor ──
-    const ws2 = XLSX.utils.aoa_to_sheet([cabPorConductor, ...filasPorConductor]);
-    ws2['!cols'] = [{wch:32},{wch:8},{wch:16},{wch:18},{wch:16},{wch:24},{wch:20}];
-    estilizarTabla(ws2, cabPorConductor.length);
-    XLSX.utils.sheet_add_aoa(ws2, [filaTotalPorConductor], { origin: { r: filasPorConductor.length + 1, c: 0 } });
-    for (let c = 0; c < cabPorConductor.length; c++) {
-      const addr = XLSX.utils.encode_cell({ r: filasPorConductor.length + 1, c });
-      if (ws2[addr]) ws2[addr].s = estTotales;
-    }
-    ws2['!ref'] = XLSX.utils.encode_range({ s: { r: 0, c: 0 }, e: { r: filasPorConductor.length + 1, c: cabPorConductor.length - 1 } });
-    XLSX.utils.book_append_sheet(wb, ws2, '👥 Por conductor');
-
-    // ── HOJA 4: Por día ──
-    const ws3 = XLSX.utils.aoa_to_sheet([cabPorDia, ...filasPorDia]);
-    ws3['!cols'] = [{wch:14},{wch:16},{wch:12},{wch:12},{wch:20},{wch:18},{wch:16}];
-    estilizarTabla(ws3, cabPorDia.length);
-    XLSX.utils.book_append_sheet(wb, ws3, '📅 Por día');
+    });
+    XLSX.utils.book_append_sheet(wb, ws3, 'Registros');
 
     XLSX.writeFile(wb, nombreArchivo, { bookType: 'xlsx', cellStyles: true });
   } catch (e) {
@@ -1610,46 +1566,35 @@ function descargarExcel() {
 
     const wb = XLSX.utils.book_new();
 
-    const aoaDash = [
-      ['BKP CONDUCTORES — INFORME DE OPERACIONES'],
-      [`Periodo: ${desde} al ${hasta}`],
+    const aoaLiq = [
+      ['LIQUIDACIÓN DE JORNADAS'],
+      [`Período: ${desde} al ${hasta}`],
       [],
-      [`Generado: ${fechaLarga(new Date())} — ${pad(new Date().getHours())}:${pad(new Date().getMinutes())}`],
+      ['RESUMEN POR CONDUCTOR'],
+      ['CONDUCTOR','DÍAS TRAB.','TOTAL HORAS','HORAS DEC.','PROM. H/DÍA'],
+      ...bloques.map(b => [b.nombre, b.diasTrabajados, b.totalHorasTxt, b.horasDecTotal, b.promHDia]),
       [],
-      ['RESUMEN EJECUTIVO'],
-      ['Total de registros', totalRegistros],
-      ['Conductores activos', conductoresActivos],
-      ['Registros con GPS', regsConGps],
-      ['Registros sin GPS', regsSinGps],
-      ['% cobertura GPS', `${gpsCoberturaPct}%`],
-      ['Días cubiertos', diasCubiertos],
-      ['Promedio registros/día', promedioPorDia],
-      [],
-      ['RENDIMIENTO POR CONDUCTOR'],
-      ['Conductor','Placa','Días','Hora inicio prom.','Hora fin prom.','Paradas','Horas trabajadas','% GPS'],
-      ...filasConductoresDash,
-      filaTotalesConductores,
-      [],
-      ['DISTRIBUCIÓN DE ACTIVIDAD'],
-      ['Tipo', 'Cantidad', '% del total'],
-      ...TIPOS.map((t, i) => [t, conteoTipos[i], `${totalRegistros ? Math.round(conteoTipos[i] / totalRegistros * 100) : 0}%`]),
+      ['DETALLE DIARIO'],
+      ['CONDUCTOR','PLACA','FECHA','DÍA','INICIO','FIN','DURACIÓN','HORAS DEC.'],
     ];
-    const wsDash = XLSX.utils.aoa_to_sheet(aoaDash);
-    wsDash['!cols'] = [{wch:38},{wch:10},{wch:8},{wch:16},{wch:14},{wch:10},{wch:18},{wch:10}];
-    wsDash['!merges'] = [{ s: { r: 0, c: 0 }, e: { r: 0, c: 8 } }];
-    XLSX.utils.book_append_sheet(wb, wsDash, 'Dashboard');
+    bloques.forEach(b => {
+      b.filasDias.forEach(f => aoaLiq.push([f.conductor, f.placa, f.fecha, f.dia, f.inicio, f.fin, f.duracion, f.horasDec]));
+      aoaLiq.push([`SUBTOTAL — ${b.nombre}`, b.placa, '', '', '', '', b.totalHorasTxt, b.horasDecTotal]);
+      aoaLiq.push([]);
+    });
+    aoaLiq.push(['TOTAL GENERAL', '', '', '', '', '', totalGeneralHorasTxt, totalGeneralHorasDec]);
 
-    const ws1 = XLSX.utils.aoa_to_sheet([cabRegistros, ...filasRegistros]);
-    ws1['!cols'] = [{wch:12},{wch:7},{wch:30},{wch:8},{wch:20},{wch:45},{wch:12},{wch:12},{wch:50}];
-    XLSX.utils.book_append_sheet(wb, ws1, 'Registros');
+    const wsLiq = XLSX.utils.aoa_to_sheet(aoaLiq);
+    wsLiq['!cols'] = [{wch:35},{wch:10},{wch:14},{wch:12},{wch:10},{wch:10},{wch:14},{wch:12}];
+    XLSX.utils.book_append_sheet(wb, wsLiq, 'Liquidación');
 
-    const ws2 = XLSX.utils.aoa_to_sheet([cabPorConductor, ...filasPorConductor, filaTotalPorConductor]);
-    ws2['!cols'] = [{wch:32},{wch:8},{wch:16},{wch:18},{wch:16},{wch:24},{wch:20}];
-    XLSX.utils.book_append_sheet(wb, ws2, 'Por conductor');
+    const ws2 = XLSX.utils.aoa_to_sheet([cabResumen, ...filasResumen, filaTotalFlota]);
+    ws2['!cols'] = [{wch:28},{wch:10},{wch:12},{wch:18},{wch:16},{wch:16},{wch:14},{wch:14}];
+    XLSX.utils.book_append_sheet(wb, ws2, 'Resumen Conductores');
 
-    const ws3 = XLSX.utils.aoa_to_sheet([cabPorDia, ...filasPorDia]);
-    ws3['!cols'] = [{wch:14},{wch:16},{wch:12},{wch:12},{wch:20},{wch:18},{wch:16}];
-    XLSX.utils.book_append_sheet(wb, ws3, 'Por día');
+    const ws3 = XLSX.utils.aoa_to_sheet([cabRegistrosHdr, ...filasReg]);
+    ws3['!cols'] = [{wch:12},{wch:8},{wch:24},{wch:9},{wch:20},{wch:45},{wch:12},{wch:12},{wch:48}];
+    XLSX.utils.book_append_sheet(wb, ws3, 'Registros');
 
     XLSX.writeFile(wb, nombreArchivo);
   }
