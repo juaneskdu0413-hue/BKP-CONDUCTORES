@@ -12,27 +12,41 @@
 <body>
 
 <div class="topbar">
-
- <div class="topbar-marca" style="display:flex; align-items:center; gap:10px;">
-  <img src="images/logo-bkp.png" alt="Logo BKP" style="height:28px; width:28px; object-fit:contain;">
-  BKP <span>CONDUCTORES</span>
-</div>
+  <div class="topbar-marca">
+    <span class="topbar-dot"></span>
+    <span class="topbar-brand">BALKIPO</span>
+    <span class="topbar-sep">/</span>
+    <span class="topbar-sub">SISTEMA DE OPERACIONES</span>
+  </div>
   <div class="tabs" id="tabs-nav" style="display:none;">
-    <button class="tab-btn activo" id="tab-conductor">Conductor</button>
+    <span class="topbar-estado"><span class="dot-conexion"></span>EN LÍNEA</span>
+    <span class="topbar-usuario" id="topbar-usuario"></span>
+    <button class="tab-btn" id="tab-conductor" style="display:none;">Conductor</button>
     <button class="tab-btn" id="tab-panel" style="display:none;">Panel Coordinación</button>
-    <button class="tab-btn" id="tab-salir">Salir</button>
+    <button class="tab-btn tab-salir" id="tab-salir">Salir</button>
   </div>
 </div>
 
 <!-- ═══════ VISTA LOGIN ═══════ -->
 <div id="vista-login" class="vista activa">
-  <div class="inner">
-    <div class="titulo-conductor">Identifícate</div>
-    <div class="sub-conductor">Selecciona quién eres para continuar</div>
+  <div class="login-grid">
 
-    <div class="form-card">
-      <label class="form-lbl">¿Quién eres?</label>
-      <div class="chip-grupo" id="chips-identidad" style="margin-bottom:16px;">
+    <div class="login-info">
+      <div class="login-logo">BKP</div>
+      <div class="login-logo-sub">Sistema de check-in</div>
+      <div class="login-linea"></div>
+      <p class="login-desc">Plataforma de seguimiento y control de jornadas laborales · Balkipo S.A.S. · Cartagena, Colombia</p>
+      <ul class="login-bullets">
+        <li><i class="ti ti-map-pin"></i>Registro GPS en tiempo real</li>
+        <li><i class="ti ti-clock"></i>Control de horas trabajadas</li>
+        <li><i class="ti ti-file-spreadsheet"></i>Informes automáticos</li>
+      </ul>
+    </div>
+
+    <div class="login-form">
+      <div class="login-form-hd">Acceso al sistema</div>
+
+      <div class="chip-grupo" id="chips-identidad">
         <div class="chip-opcion" data-rol="conductor" data-val="ESTEBAN MARCHENA" data-placa="LCN976">
           <div class="chip-avatar">EM</div>
           <div class="chip-info">
@@ -54,50 +68,58 @@
             <div class="chip-sub">Requiere clave</div>
           </div>
         </div>
+
+        <div id="admin-clave-box" style="display:none;">
+          <label class="form-lbl">Clave de admin</label>
+          <input type="password" id="admin-clave" class="form-textarea admin-clave-input" placeholder="Ingresa la clave">
+          <div class="gps-err" id="login-err" style="display:none;"></div>
+        </div>
       </div>
 
-      <div id="admin-clave-box" style="display:none;margin-bottom:14px;">
-        <label class="form-lbl">Clave de admin</label>
-        <input type="password" id="admin-clave" class="form-textarea" style="min-height:auto;height:42px;" placeholder="Ingresa la clave">
-        <div class="gps-err vis" id="login-err" style="display:none;"></div>
-      </div>
+      <button class="btn-enviar" id="btn-login">Entrar</button>
     </div>
 
-    <button class="btn-enviar" id="btn-login">Entrar</button>
   </div>
 </div>
 
 <!-- ═══════ VISTA CONDUCTOR ═══════ -->
 <div id="vista-conductor" class="vista">
-  <div class="inner">
-    <div class="titulo-conductor">Registro de jornada</div>
-    <div class="sub-conductor">Confirma tu ubicación en cada parada importante</div>
+  <div class="panel-wrap panel-wrap--conductor">
 
-    <div class="form-card">
-      <label class="form-lbl">Conductor</label>
-      <div id="conductor-fijo"></div>
+    <div class="conductor-hd">
+      <div class="conductor-hd-id">
+        <span id="conductor-fijo" class="conductor-nombre"></span>
+        <span id="placa-fija" class="chip-placa chip-placa--hd"></span>
+      </div>
+      <div class="conductor-hd-fecha" id="conductor-fecha"></div>
+    </div>
+    <div class="hr-fina"></div>
 
-      <label class="form-lbl">Vehículo</label>
-      <div id="placa-fija"></div>
-
-      <label class="form-lbl">Tipo de registro</label>
-      <div class="chip-grupo" id="chips-tipo" style="margin-bottom:16px;">
+    <div class="seccion">
+      <div class="seccion-lbl">Tipo de registro</div>
+      <div class="chip-grupo chip-grupo--tipo" id="chips-tipo">
         <div class="chip-opcion" data-val="Inicio jornada"><i class="ti ti-player-play chip-icon"></i><span>Inicio jornada</span></div>
         <div class="chip-opcion" data-val="Llegada a parada"><i class="ti ti-map-pin chip-icon"></i><span>Llegada a parada</span></div>
         <div class="chip-opcion" data-val="Salida de parada"><i class="ti ti-arrow-right chip-icon"></i><span>Salida de parada</span></div>
         <div class="chip-opcion" data-val="Fin jornada"><i class="ti ti-player-stop chip-icon"></i><span>Fin jornada</span></div>
       </div>
+    </div>
 
-      <label class="form-lbl">Ubicación (GPS)</label>
-      <div class="gps-box" style="margin-bottom:16px;">
-        <div class="gps-icono"><i class="ti ti-map-pin"></i></div>
-        <div class="gps-estado" id="gps-estado">Toca el botón para capturar tu ubicación</div>
-        <div class="gps-coords" id="gps-coords"></div>
-        <div class="gps-err" id="gps-err"></div>
-        <button class="gps-btn" id="btn-gps">Capturar ubicación</button>
+    <div class="seccion">
+      <div class="seccion-lbl">Ubicación GPS</div>
+      <div class="gps-box">
+        <i class="ti ti-current-location gps-icono"></i>
+        <div class="gps-txt">
+          <div class="gps-estado" id="gps-estado">Toca el botón para capturar tu ubicación</div>
+          <div class="gps-coords" id="gps-coords"></div>
+          <div class="gps-err" id="gps-err"></div>
+        </div>
+        <button class="btn-gps" id="btn-gps">Capturar</button>
       </div>
+    </div>
 
-      <label class="form-lbl">Nota / lugar (obligatorio)</label>
+    <div class="seccion">
+      <div class="seccion-lbl">Nota / lugar (obligatorio)</div>
       <textarea class="form-textarea" id="nota" placeholder="Ej: Llegada a puerto, contenedor MSNU2867900 — Cartagena"></textarea>
     </div>
 
@@ -108,20 +130,24 @@
       <div class="confirmacion-txt">Registro guardado</div>
       <div class="confirmacion-sub" id="confirmacion-detalle"></div>
     </div>
+
   </div>
 </div>
 
 <!-- ═══════ VISTA PANEL ═══════ -->
 <div id="vista-panel" class="vista">
-  <div class="inner">
+  <div class="panel-wrap panel-wrap--admin">
+
     <div class="panel-hd">
-      <div class="panel-titulo">Panel de coordinación</div>
-      <div style="display:flex;gap:10px;align-items:center;">
-        <div class="estado-conexion"><div class="dot-conexion"></div>Este dispositivo</div>
+      <div class="panel-hd-left">
+        <div class="panel-titulo">Panel de control</div>
         <div class="panel-fecha" id="panel-fecha"></div>
+        <div class="estado-conexion"><div class="dot-conexion"></div>Sincronizado</div>
+      </div>
+      <div class="panel-hd-right">
         <button class="btn-refrescar" id="btn-refrescar">Actualizar</button>
-        <a class="btn-refrescar" href="resumen.html" target="_blank" rel="noopener" style="text-decoration:none;display:inline-block;">Ver resumen del día ↗</a>
-        <button class="btn-limpiar" id="btn-limpiar">Borrar todos</button>
+        <a class="btn-refrescar" href="resumen.html" target="_blank" rel="noopener">Ver resumen ↗</a>
+        <button class="btn-limpiar" id="btn-limpiar">Limpiar</button>
       </div>
     </div>
 
@@ -140,9 +166,41 @@
     <div class="filtro-row" id="filtros"></div>
 
     <div class="reg-lista" id="reg-lista"></div>
+
   </div>
 </div>
 
 <script src="Logica.js"></script>
+<script>
+// Complementos puramente visuales — no tocan la lógica de Logica.js.
+(function () {
+  function pad(n) { return String(n).padStart(2, '0'); }
+
+  function actualizarTopbarUsuario() {
+    const el = document.getElementById('topbar-usuario');
+    if (!el) return;
+    try {
+      const raw = sessionStorage.getItem('jvk_sesion_actual');
+      const s = raw ? JSON.parse(raw) : null;
+      el.textContent = s && s.nombre ? s.nombre : '';
+    } catch (e) { el.textContent = ''; }
+  }
+
+  function actualizarFecha() {
+    const el = document.getElementById('conductor-fecha');
+    if (!el) return;
+    const dias  = ['DOM','LUN','MAR','MIÉ','JUE','VIE','SÁB'];
+    const meses = ['ENE','FEB','MAR','ABR','MAY','JUN','JUL','AGO','SEP','OCT','NOV','DIC'];
+    const h = new Date();
+    el.textContent = `${dias[h.getDay()]} ${pad(h.getDate())} ${meses[h.getMonth()]} ${h.getFullYear()}`;
+  }
+
+  document.addEventListener('DOMContentLoaded', () => {
+    actualizarFecha();
+    actualizarTopbarUsuario();
+    setInterval(actualizarTopbarUsuario, 600);
+  });
+})();
+</script>
 </body>
 </html>
