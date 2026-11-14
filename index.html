@@ -95,40 +95,87 @@
     </div>
     <div class="hr-fina"></div>
 
-    <div class="seccion">
-      <div class="seccion-lbl">Tipo de registro</div>
-      <div class="chip-grupo chip-grupo--tipo" id="chips-tipo">
-        <div class="chip-opcion" data-val="Inicio jornada"><i class="ti ti-player-play chip-icon"></i><span>Inicio jornada</span></div>
-        <div class="chip-opcion" data-val="Llegada a parada"><i class="ti ti-map-pin chip-icon"></i><span>Llegada a parada</span></div>
-        <div class="chip-opcion" data-val="Salida de parada"><i class="ti ti-arrow-right chip-icon"></i><span>Salida de parada</span></div>
-        <div class="chip-opcion" data-val="Fin jornada"><i class="ti ti-player-stop chip-icon"></i><span>Fin jornada</span></div>
-      </div>
+    <div class="filtro-row" id="conductor-subtabs">
+      <button class="filtro-btn activo" id="subtab-checkin">Check-in / Check-out</button>
+      <button class="filtro-btn" id="subtab-viajes">Registrar viaje</button>
     </div>
 
-    <div class="seccion">
-      <div class="seccion-lbl">Ubicación GPS</div>
-      <div class="gps-box">
-        <i class="ti ti-current-location gps-icono"></i>
-        <div class="gps-txt">
-          <div class="gps-estado" id="gps-estado">Toca el botón para capturar tu ubicación</div>
-          <div class="gps-coords" id="gps-coords"></div>
-          <div class="gps-err" id="gps-err"></div>
+    <div id="panel-checkin">
+
+      <div class="seccion">
+        <div class="seccion-lbl">Tipo de registro</div>
+        <div class="chip-grupo chip-grupo--tipo" id="chips-tipo">
+          <div class="chip-opcion" data-val="Inicio jornada"><i class="ti ti-player-play chip-icon"></i><span>Inicio jornada</span></div>
+          <div class="chip-opcion" data-val="Llegada a parada"><i class="ti ti-map-pin chip-icon"></i><span>Llegada a parada</span></div>
+          <div class="chip-opcion" data-val="Salida de parada"><i class="ti ti-arrow-right chip-icon"></i><span>Salida de parada</span></div>
+          <div class="chip-opcion" data-val="Fin jornada"><i class="ti ti-player-stop chip-icon"></i><span>Fin jornada</span></div>
         </div>
-        <button class="btn-gps" id="btn-gps">Capturar</button>
       </div>
+
+      <div class="seccion">
+        <div class="seccion-lbl">Ubicación GPS</div>
+        <div class="gps-box">
+          <i class="ti ti-current-location gps-icono"></i>
+          <div class="gps-txt">
+            <div class="gps-estado" id="gps-estado">Toca el botón para capturar tu ubicación</div>
+            <div class="gps-coords" id="gps-coords"></div>
+            <div class="gps-err" id="gps-err"></div>
+          </div>
+          <button class="btn-gps" id="btn-gps">Capturar</button>
+        </div>
+      </div>
+
+      <div class="seccion">
+        <div class="seccion-lbl">Nota / lugar (obligatorio)</div>
+        <textarea class="form-textarea" id="nota" placeholder="Ej: Llegada a puerto, contenedor MSNU2867900 — Cartagena"></textarea>
+      </div>
+
+      <button class="btn-enviar" id="btn-enviar">Confirmar registro</button>
+
+      <div class="confirmacion" id="confirmacion">
+        <div class="confirmacion-icono"><i class="ti ti-circle-check"></i></div>
+        <div class="confirmacion-txt">Registro guardado</div>
+        <div class="confirmacion-sub" id="confirmacion-detalle"></div>
+      </div>
+
     </div>
 
-    <div class="seccion">
-      <div class="seccion-lbl">Nota / lugar (obligatorio)</div>
-      <textarea class="form-textarea" id="nota" placeholder="Ej: Llegada a puerto, contenedor MSNU2867900 — Cartagena"></textarea>
-    </div>
+    <div id="panel-viajes" style="display:none;">
 
-    <button class="btn-enviar" id="btn-enviar">Confirmar registro</button>
+      <div class="seccion">
+        <div class="seccion-lbl">Número de contenedor</div>
+        <input type="text" class="form-textarea" id="viaje-contenedor" style="min-height:auto;height:40px;" placeholder="Ej: MSNU2867900" autocapitalize="characters" autocomplete="off">
+        <div class="gps-err" id="viaje-contenedor-aviso"></div>
+      </div>
 
-    <div class="confirmacion" id="confirmacion">
-      <div class="confirmacion-icono"><i class="ti ti-circle-check"></i></div>
-      <div class="confirmacion-txt">Registro guardado</div>
-      <div class="confirmacion-sub" id="confirmacion-detalle"></div>
+      <div class="seccion">
+        <div class="seccion-lbl">Cliente</div>
+        <div class="chip-grupo" id="chips-cliente">
+          <div class="chip-opcion" data-val="Almaviva"><span>Almaviva</span></div>
+          <div class="chip-opcion" data-val="__otro__"><span>Otro</span></div>
+        </div>
+        <input type="text" class="form-textarea" id="viaje-cliente-otro" style="display:none;min-height:auto;height:40px;margin-top:8px;" placeholder="Nombre del cliente" autocomplete="off">
+      </div>
+
+      <div class="seccion">
+        <div class="seccion-lbl">Valor del viaje</div>
+        <input type="text" class="form-textarea" id="viaje-valor" inputmode="numeric" style="min-height:auto;height:40px;" placeholder="$ 0" autocomplete="off">
+        <div class="gps-err" id="viaje-valor-aviso"></div>
+      </div>
+
+      <button class="btn-enviar" id="btn-guardar-viaje">Guardar viaje</button>
+
+      <div class="confirmacion" id="confirmacion-viaje">
+        <div class="confirmacion-icono"><i class="ti ti-circle-check"></i></div>
+        <div class="confirmacion-txt">Viaje guardado</div>
+        <div class="confirmacion-sub" id="confirmacion-viaje-detalle"></div>
+      </div>
+
+      <div class="seccion" style="margin-top:28px;">
+        <div class="seccion-lbl">Mis viajes de hoy</div>
+        <div class="reg-lista" id="lista-mis-viajes"></div>
+      </div>
+
     </div>
 
   </div>

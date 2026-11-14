@@ -38,6 +38,10 @@ let gpsPrecision = null;
 let filtroActivo = 'todos';
 let sesion = null; // { rol: 'conductor'|'admin', nombre, placa }
 
+// ── Estado del formulario de viajes ──
+let clienteSel = null;
+let viajesHoyCache = [];
+
 // ════════════════════════════════════════════════════════
 // INICIALIZACIÓN
 // ════════════════════════════════════════════════════════
@@ -45,6 +49,7 @@ document.addEventListener('DOMContentLoaded', () => {
   inicializarLogin();
   inicializarBotones();
   inicializarTabs();
+  inicializarFormularioViaje();
   restaurarSesion();
 });
 
@@ -337,6 +342,315 @@ async function limpiarTodo() {
 
   localStorage.removeItem(STORAGE_KEY);
   cargarYRenderPanel();
+}
+
+// ════════════════════════════════════════════════════════
+// SUB-VISTAS DEL CONDUCTOR (check-in/out  ↔  registrar viaje)
+// ════════════════════════════════════════════════════════
+function cambiarSubVistaConductor(sub) {
+  document.getElementById('panel-checkin').style.display = sub === 'checkin' ? 'block' : 'none';
+  document.getElementById('panel-viajes').style.display = sub === 'viajes' ? 'block' : 'none';
+  document.getElementById('subtab-checkin').classList.toggle('activo', sub === 'checkin');
+  document.getElementById('subtab-viajes').classList.toggle('activo', sub === 'viajes');
+  if (sub === 'viajes') cargarMisViajesHoy();
+}
+
+// ════════════════════════════════════════════════════════
+// FORMULARIO DE VIAJES
+// ════════════════════════════════════════════════════════
+function inicializarFormularioViaje() {
+  document.getElementById('subtab-checkin').addEventListener('click', () => cambiarSubVistaConductor('checkin'));
+  document.getElementById('subtab-viajes').addEventListener('click', () => cambiarSubVistaConductor('viajes'));
+  document.getElementById('btn-guardar-viaje').addEventListener('click', guardarViaje);
+
+  const inputContenedor = document.getElementById('viaje-contenedor');
+  inputContenedor.addEventListener('input', () => {
+    inputContenedor.value = inputContenedor.value.toUpperCase().replace(/\s+/g, '').slice(0, 11);
+  });
+
+  document.querySelectorAll('#chips-cliente .chip-opcion').forEach(c => {
+    c.addEventListener('click', () => {
+      seleccionarChip('#chips-cliente', c);
+      clienteSel = c.dataset.val;
+      const otro = document.getElementById('viaje-cliente-otro');
+      if (clienteSel === '__otro__') {
+        otro.style.display = 'block';
+      } else {
+        otro.style.display = 'none';
+        otro.value = '';
+      }
+    });
+  });
+
+  document.getElementById('viaje-valor').addEventListener('input', (e) => formatearValorCOP(e.target));
+}
+
+function formatearValorCOP(input) {
+  const digitos = input.value.replace(/\D/g, '');
+  input.value = digitos ? '$ ' + Number(digitos).toLocaleString('es-CO') : '';
+}
+
+function valorNumerico(input) {
+  return Number(input.value.replace(/\D/g, '')) || 0;
+}
+
+function obtenerClienteSeleccionado() {
+  if (clienteSel === '__otro__') return document.getElementById('viaje-cliente-otro').value.trim();
+  return clienteSel;
+}
+
+function validarContenedorISO(v) {
+  return /^[A-Z]{4}[0-9]{7}$/.test(v);
+}
+
+function hoyKeyLocal() {
+  const h = new Date();
+  return `${h.getFullYear()}-${pad(h.getMonth() + 1)}-${pad(h.getDate())}`;
+}
+
+// POST genérico para las acciones de "Viajes". Header explícito a
+// text/plain (igual que el body-string del check-in legacy) para que el
+// Web App de Apps Script lo reciba sin preflight CORS.
+async function postAccionViaje(body) {
+  const res = await fetch(APPS_SCRIPT_URL, {
+    method: 'POST',
+    headers: { 'Content-Type': 'text/plain' },
+    body: JSON.stringify(body)
+  });
+  return await res.json();
+}
+
+async function obtenerViajes() {
+  const res = await fetch(APPS_SCRIPT_URL + '?hoja=viajes');
+  return await res.json();
+}
+
+async function guardarViaje() {
+  const contenedor = document.getElementById('viaje-contenedor').value.trim();
+  const cliente = obtenerClienteSeleccionado();
+  const valorInput = document.getElementById('viaje-valor');
+  const valor = valorNumerico(valorInput);
+
+  const avisoContenedor = document.getElementById('viaje-contenedor-aviso');
+  const avisoValor = document.getElementById('viaje-valor-aviso');
+  avisoContenedor.classList.remove('vis');
+  avisoValor.classList.remove('vis');
+
+  if (!validarContenedorISO(contenedor)) {
+    avisoContenedor.textContent = 'Formato inválido. Debe ser 4 letras + 7 números (ej: MSNU2867900).';
+    avisoContenedor.classList.add('vis');
+    return;
+  }
+  if (!cliente) { alert('Selecciona o escribe el cliente.'); return; }
+  if (!valor || valor <= 0) { alert('Escribe el valor del viaje.'); return; }
+
+  const btn = document.getElementById('btn-guardar-viaje');
+  btn.disabled = true;
+  btn.textContent = 'Guardando...';
+
+  try {
+    const hoy = hoyKeyLocal();
+    const viajesHoy = (await obtenerViajes()).filter(v =>
+      String(v.Fecha).slice(0, 10) === hoy && String(v.Anulado).trim() !== 'SI'
+    );
+    const duplicado = viajesHoy.find(v => String(v.Contenedor).trim().toUpperCase() === contenedor);
+    if (duplicado) {
+      const continuar = confirm(`El contenedor ${contenedor} ya fue registrado hoy por ${duplicado.Conductor} (${duplicado.Placa}). ¿Continuar de todas formas?`);
+      if (!continuar) return;
+    }
+
+    if (valor < 100000 || valor > 1000000) {
+      const continuar = confirm(`El valor ${valorInput.value} está fuera del rango usual ($100.000 – $1.000.000). ¿Confirmar de todas formas?`);
+      if (!continuar) return;
+    }
+
+    const id = Date.now() + '-' + Math.random().toString(36).slice(2, 7);
+    const resultado = await postAccionViaje({
+      accion: 'crearViaje',
+      id,
+      placa: placaSel,
+      conductor: conductorSel,
+      contenedor,
+      cliente,
+      valor,
+      observaciones: ''
+    });
+
+    if (!resultado.ok) { alert(resultado.error || 'No se pudo guardar el viaje.'); return; }
+
+    mostrarConfirmacionViaje({ contenedor, cliente, valor });
+    resetearFormularioViaje();
+    cargarMisViajesHoy();
+  } catch (e) {
+    alert('No se pudo guardar el viaje. Verifica tu conexión e intenta de nuevo.');
+    console.error(e);
+  } finally {
+    btn.disabled = false;
+    btn.textContent = 'Guardar viaje';
+  }
+}
+
+function mostrarConfirmacionViaje(viaje) {
+  document.getElementById('confirmacion-viaje-detalle').textContent =
+    `${viaje.contenedor} — ${viaje.cliente} — $${Number(viaje.valor).toLocaleString('es-CO')}`;
+
+  const conf = document.getElementById('confirmacion-viaje');
+  conf.classList.add('vis');
+  setTimeout(() => conf.classList.remove('vis'), 4000);
+}
+
+function resetearFormularioViaje() {
+  document.getElementById('viaje-contenedor').value = '';
+  document.getElementById('viaje-valor').value = '';
+  document.getElementById('viaje-cliente-otro').value = '';
+  document.getElementById('viaje-cliente-otro').style.display = 'none';
+  document.querySelectorAll('#chips-cliente .chip-opcion').forEach(x => x.classList.remove('sel'));
+  clienteSel = null;
+}
+
+let viajesHoyPeticionId = 0;
+
+async function cargarMisViajesHoy() {
+  // Guard contra respuestas fuera de orden: si dos llamadas se solapan
+  // (ej. cambio de pestaña + guardado casi simultáneo), solo pinta la
+  // de la petición más reciente — evita que una respuesta vieja y lenta
+  // sobrescriba la lista recién actualizada.
+  const miPeticionId = ++viajesHoyPeticionId;
+  const hoy = hoyKeyLocal();
+  let todos;
+  try {
+    todos = await obtenerViajes();
+  } catch (e) {
+    console.error(e);
+    return;
+  }
+  if (miPeticionId !== viajesHoyPeticionId) return;
+  if (!Array.isArray(todos)) { console.error('Respuesta inesperada de viajes:', todos); return; }
+
+  viajesHoyCache = todos.filter(v =>
+    String(v.Placa).trim() === placaSel &&
+    String(v.Conductor).trim() === conductorSel &&
+    String(v.Fecha).slice(0, 10) === hoy
+  );
+  renderListaViajes(viajesHoyCache);
+}
+
+function renderListaViajes(viajes) {
+  const lista = document.getElementById('lista-mis-viajes');
+  lista.innerHTML = '';
+
+  if (viajes.length === 0) {
+    lista.innerHTML = `<div class="vacio"><div class="vacio-icono">📭</div>Sin viajes registrados hoy.</div>`;
+    return;
+  }
+
+  viajes.forEach(v => lista.appendChild(crearTarjetaViaje(v)));
+}
+
+function crearTarjetaViaje(v) {
+  const anulado = String(v.Anulado).trim() === 'SI';
+  const facturado = String(v.Estado).trim() === 'Facturado';
+  const bloqueado = anulado || facturado;
+
+  const card = document.createElement('div');
+  card.className = 'viaje-card' + (anulado ? ' anulado' : '');
+  card.dataset.id = v.ID;
+  card.innerHTML = `
+    <div>
+      <div class="viaje-contenedor">${escapeHtml(v.Contenedor)}</div>
+      <div class="viaje-meta">${escapeHtml(v.Cliente)} · $${Number(v.Valor).toLocaleString('es-CO')}</div>
+      <div class="viaje-meta">
+        <span class="viaje-estado-badge ${facturado ? 'facturado' : 'pendiente'}">${facturado ? 'Facturado' : 'Pendiente'}</span>
+        ${anulado ? '<span class="viaje-estado-badge" style="color:var(--rojo)">Anulado</span>' : ''}
+      </div>
+    </div>
+    <div class="viaje-acciones">
+      <button class="btn-editar-viaje" ${bloqueado ? 'disabled' : ''}>Editar</button>
+      <button class="btn-anular-viaje" ${bloqueado ? 'disabled' : ''}>Anular</button>
+    </div>`;
+  card.querySelector('.btn-editar-viaje').addEventListener('click', () => iniciarEdicionViaje(v.ID));
+  card.querySelector('.btn-anular-viaje').addEventListener('click', (e) => anularViajeConductor(v.ID, e.currentTarget));
+  return card;
+}
+
+function iniciarEdicionViaje(id) {
+  const viaje = viajesHoyCache.find(v => String(v.ID) === String(id));
+  const card = document.querySelector(`.viaje-card[data-id="${CSS.escape(String(id))}"]`);
+  if (!viaje || !card) return;
+
+  card.innerHTML = `
+    <div style="grid-column:1 / -1;display:flex;flex-direction:column;gap:8px;">
+      <input type="text" style="min-height:auto;height:38px;" class="form-textarea edit-contenedor" value="${escapeHtml(viaje.Contenedor)}">
+      <input type="text" style="min-height:auto;height:38px;" class="form-textarea edit-cliente" value="${escapeHtml(viaje.Cliente)}">
+      <input type="text" style="min-height:auto;height:38px;" class="form-textarea edit-valor" value="${Number(viaje.Valor).toLocaleString('es-CO')}">
+      <textarea style="min-height:50px;" class="form-textarea edit-obs" placeholder="Observaciones">${escapeHtml(viaje.Observaciones || '')}</textarea>
+      <div class="viaje-acciones">
+        <button class="btn-guardar-edicion">Guardar</button>
+        <button class="btn-cancelar-edicion">Cancelar</button>
+      </div>
+    </div>`;
+
+  card.querySelector('.edit-contenedor').addEventListener('input', (e) => {
+    e.target.value = e.target.value.toUpperCase().replace(/\s+/g, '').slice(0, 11);
+  });
+  card.querySelector('.edit-valor').addEventListener('input', (e) => formatearValorCOP(e.target));
+  card.querySelector('.btn-guardar-edicion').addEventListener('click', (e) => confirmarEdicionViaje(id, card, e.currentTarget));
+  card.querySelector('.btn-cancelar-edicion').addEventListener('click', cancelarEdicionViaje);
+}
+
+function cancelarEdicionViaje() {
+  renderListaViajes(viajesHoyCache);
+}
+
+async function confirmarEdicionViaje(id, card, btn) {
+  const contenedor = card.querySelector('.edit-contenedor').value.trim().toUpperCase();
+  const cliente = card.querySelector('.edit-cliente').value.trim();
+  const valor = valorNumerico(card.querySelector('.edit-valor'));
+  const observaciones = card.querySelector('.edit-obs').value.trim();
+
+  if (!validarContenedorISO(contenedor)) { alert('Formato de contenedor inválido (4 letras + 7 números).'); return; }
+  if (!cliente) { alert('El cliente no puede estar vacío.'); return; }
+  if (!valor || valor <= 0) { alert('El valor del viaje no es válido.'); return; }
+
+  // El backend exige contenedor/cliente/valor/observaciones completos en
+  // cada llamada a editarViaje — se reenvían los 4 aunque solo cambie uno.
+  if (btn) btn.disabled = true;
+  try {
+    const resultado = await postAccionViaje({
+      accion: 'editarViaje',
+      id,
+      placa: placaSel,
+      conductor: conductorSel,
+      contenedor,
+      cliente,
+      valor,
+      observaciones
+    });
+
+    if (!resultado.ok) { alert(resultado.error || 'No se pudo editar el viaje.'); return; }
+    cargarMisViajesHoy();
+  } catch (e) {
+    alert('No se pudo editar el viaje. Verifica tu conexión e intenta de nuevo.');
+    console.error(e);
+  } finally {
+    if (btn) btn.disabled = false;
+  }
+}
+
+async function anularViajeConductor(id, btn) {
+  if (!confirm('¿Anular este viaje? No se puede deshacer.')) return;
+
+  if (btn) btn.disabled = true;
+  try {
+    const resultado = await postAccionViaje({ accion: 'anularViaje', id, placa: placaSel, conductor: conductorSel });
+    if (!resultado.ok) { alert(resultado.error || 'No se pudo anular el viaje.'); return; }
+    cargarMisViajesHoy();
+  } catch (e) {
+    alert('No se pudo anular el viaje. Verifica tu conexión e intenta de nuevo.');
+    console.error(e);
+  } finally {
+    if (btn) btn.disabled = false;
+  }
 }
 
 // ════════════════════════════════════════════════════════

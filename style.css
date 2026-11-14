@@ -495,6 +495,75 @@ html, body {
 .filtro-btn:hover { color: var(--texto); }
 .filtro-btn.activo { color: var(--dorado); border-bottom-color: var(--dorado); }
 
+/* ── CHIPS: cliente (formulario de viajes) ── */
+#chips-cliente {
+  gap: 1px;
+  background: var(--border);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  overflow: hidden;
+}
+#chips-cliente .chip-opcion {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 10px 14px;
+  background: var(--surface-2);
+  border-left: 3px solid transparent;
+  color: var(--texto);
+  font-size: 13px;
+}
+#chips-cliente .chip-opcion:hover { background: var(--surface-3); }
+#chips-cliente .chip-opcion.sel {
+  border-left-color: var(--dorado);
+  background: var(--surface-3);
+  color: var(--dorado);
+  font-weight: 600;
+}
+
+/* ── TARJETAS DE VIAJE ── */
+.viaje-card {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 10px;
+  align-items: center;
+  padding: 12px 4px;
+  border-bottom: 1px solid var(--border);
+}
+.viaje-card.anulado { opacity: .45; }
+.viaje-contenedor { font-family: 'IBM Plex Mono', monospace; font-size: 13px; font-weight: 700; color: var(--texto); }
+.viaje-meta { font-size: 11px; color: var(--texto-sec); margin-top: 3px; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.viaje-estado-badge {
+  font-size: 9px;
+  font-weight: 600;
+  letter-spacing: .03em;
+  text-transform: uppercase;
+  padding: 2px 7px;
+  border-radius: 3px;
+}
+.viaje-estado-badge.pendiente { background: rgba(196,122,0,.12); color: var(--amarillo); }
+.viaje-estado-badge.facturado { background: rgba(45,158,107,.12); color: var(--verde); }
+.viaje-acciones { display: flex; gap: 6px; flex-wrap: wrap; }
+.viaje-acciones button {
+  padding: 5px 10px;
+  font-size: 10px;
+  font-family: 'IBM Plex Sans', sans-serif;
+  font-weight: 600;
+  border-radius: 4px;
+  border: 1px solid var(--border-strong);
+  background: transparent;
+  color: var(--texto-sec);
+  cursor: pointer;
+  transition: border-color .1s ease, color .1s ease;
+}
+.viaje-acciones button:hover:not(:disabled) { border-color: var(--dorado); color: var(--dorado); }
+.viaje-acciones button:disabled { opacity: .4; cursor: not-allowed; }
+
+@media (max-width: 600px) {
+  .viaje-card { grid-template-columns: 1fr; gap: 8px; }
+}
+
 /* ── LISTA DE REGISTROS ── */
 .reg-lista { display: flex; flex-direction: column; }
 .reg-card {
