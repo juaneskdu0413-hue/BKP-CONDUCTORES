@@ -405,6 +405,7 @@ body {
 <div class="tabs-nav">
   <button class="tab-btn-nav activo" id="tab-btn-hoy"      onclick="cambiarTab('hoy')">Hoy</button>
   <button class="tab-btn-nav"        id="tab-btn-historial" onclick="cambiarTab('historial')">Historial</button>
+  <button class="tab-btn-nav"        id="tab-btn-viajes"    onclick="cambiarTab('viajes')">Viajes</button>
 </div>
 
 <!-- ═══════ SECCIÓN HOY ═══════ -->
@@ -481,6 +482,82 @@ body {
 
 </div>
 
+<!-- ═══════ SECCIÓN VIAJES ═══════ -->
+<div id="seccion-viajes" style="display:none;">
+
+  <div class="hist-panel">
+    <div class="hist-grupo">
+      <div class="hist-grupo-label">Placa</div>
+      <div class="hist-chips" id="v-chips-placa"></div>
+    </div>
+
+    <div class="hist-grupo">
+      <div class="hist-grupo-label">Cliente</div>
+      <div class="hist-chips" id="v-chips-cliente"></div>
+    </div>
+
+    <div class="hist-grupo">
+      <div class="hist-grupo-label">Fecha</div>
+      <div class="hist-fecha-row">
+        <button class="hist-quick activo" id="v-quick-hoy"    onclick="vAplicarQuickFecha('hoy')">Hoy</button>
+        <button class="hist-quick"        id="v-quick-ayer"   onclick="vAplicarQuickFecha('ayer')">Ayer</button>
+        <button class="hist-quick"        id="v-quick-semana" onclick="vAplicarQuickFecha('semana')">7 días</button>
+        <button class="hist-quick"        id="v-quick-todo"   onclick="vAplicarQuickFecha('todo')">Todo</button>
+        <input type="date" class="hist-date-input" id="v-fecha-desde"
+               onchange="vFiltros.desde=this.value; vQuitarQuickActivo(); renderViajesTab();">
+        <span class="hist-sep">→</span>
+        <input type="date" class="hist-date-input" id="v-fecha-hasta"
+               onchange="vFiltros.hasta=this.value; vQuitarQuickActivo(); renderViajesTab();">
+      </div>
+    </div>
+  </div>
+
+  <div class="excel-preview vacio" id="v-alerta-duplicados" style="display:none;margin-bottom:14px;"></div>
+
+  <div class="hist-panel" id="v-kpis" style="display:flex;gap:28px;flex-wrap:wrap;"></div>
+
+  <div class="tarjeta" style="margin-bottom:14px;">
+    <div style="padding:12px 14px 0;font-size:11px;font-weight:700;color:var(--texto-sec);text-transform:uppercase;letter-spacing:0.05em;">Por vehículo</div>
+    <div style="overflow-x:auto;">
+      <table class="resumen-tabla" style="min-width:480px;">
+        <thead>
+          <tr>
+            <th>Placa</th>
+            <th class="centro">Viajes</th>
+            <th class="centro">Producción</th>
+            <th class="centro">Facturado</th>
+            <th class="centro">Pendiente</th>
+          </tr>
+        </thead>
+        <tbody id="v-tabla-vehiculos"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="tarjeta" style="margin-bottom:14px;">
+    <div style="padding:12px 14px 0;font-size:11px;font-weight:700;color:var(--texto-sec);text-transform:uppercase;letter-spacing:0.05em;">Bono 10% por conductor</div>
+    <div style="overflow-x:auto;">
+      <table class="resumen-tabla" style="min-width:420px;">
+        <thead>
+          <tr>
+            <th>Conductor</th>
+            <th class="centro">Viajes</th>
+            <th class="centro">Producción</th>
+            <th class="centro">Bono 10%</th>
+          </tr>
+        </thead>
+        <tbody id="v-tabla-bonos"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="hist-meta-bar">
+    <div class="hist-contador" id="v-contador"></div>
+  </div>
+  <div class="hist-lista" id="v-lista-viajes"></div>
+
+</div>
+
 <!-- ═══════ MODAL EXCEL ═══════ -->
 <div class="modal-overlay" id="modal-excel" onclick="cerrarModalExcelSiOverlay(event)">
   <div class="excel-modal-card">
@@ -523,6 +600,30 @@ body {
         Descargar .xlsx
       </button>
       <button class="btn-cancelar-excel" onclick="cerrarModalExcel()">Cancelar</button>
+    </div>
+  </div>
+</div>
+
+<!-- ═══════ MODAL FACTURAR VIAJE ═══════ -->
+<div class="modal-overlay" id="modal-facturar" onclick="cerrarModalFacturarSiOverlay(event)">
+  <div class="excel-modal-card">
+    <div class="excel-hd">
+      <div class="excel-hd-icono"><i class="ti ti-receipt" style="font-size:28px;color:#C9A84C"></i></div>
+      <div>
+        <div class="excel-hd-titulo">Marcar viaje como facturado</div>
+        <div class="excel-hd-sub" id="vf-resumen"></div>
+      </div>
+    </div>
+    <div class="excel-body">
+      <div class="excel-grupo">
+        <div class="excel-label">N° de factura</div>
+        <input type="text" class="hist-date-input" id="vf-numero-factura" style="width:100%;cursor:text;" placeholder="Ej: FAC-00123" autocomplete="off">
+        <div class="gps-err" id="vf-error" style="display:none;margin-top:6px;"></div>
+      </div>
+    </div>
+    <div class="excel-ft">
+      <button class="btn-descargar-excel" id="btn-confirmar-facturar" onclick="confirmarMarcarFacturado()">Confirmar</button>
+      <button class="btn-cancelar-excel" onclick="cerrarModalFacturar()">Cancelar</button>
     </div>
   </div>
 </div>
@@ -1067,9 +1168,12 @@ const MESES_CORTOS = ['ene','feb','mar','abr','may','jun','jul','ago','sep','oct
 function cambiarTab(tab) {
   document.getElementById('tab-btn-hoy').classList.toggle('activo', tab === 'hoy');
   document.getElementById('tab-btn-historial').classList.toggle('activo', tab === 'historial');
+  document.getElementById('tab-btn-viajes').classList.toggle('activo', tab === 'viajes');
   document.getElementById('seccion-hoy').style.display       = tab === 'hoy'       ? '' : 'none';
   document.getElementById('seccion-historial').style.display = tab === 'historial' ? '' : 'none';
+  document.getElementById('seccion-viajes').style.display    = tab === 'viajes'    ? '' : 'none';
   if (tab === 'historial') renderHistorial();
+  if (tab === 'viajes') renderViajesTab();
 }
 
 function initHistorial() {
@@ -1239,6 +1343,317 @@ function crearFilaHistorial(r) {
 }
 
 // ══════════════════════════════════════════════════════════════
+// TAB VIAJES
+// ══════════════════════════════════════════════════════════════
+let todosViajes = [];
+const vFiltros = { placa: 'todos', cliente: 'todos', desde: '', hasta: '' };
+
+async function cargarViajes() {
+  try {
+    const res = await fetch(APPS_SCRIPT_URL + '?hoja=viajes');
+    todosViajes = await res.json();
+    if (!Array.isArray(todosViajes)) todosViajes = [];
+  } catch (e) {
+    console.error('No se pudieron cargar los viajes:', e);
+    todosViajes = [];
+  }
+}
+
+function initViajesTab() {
+  const hoy = hoyKey();
+  vFiltros.desde = hoy;
+  vFiltros.hasta = hoy;
+  document.getElementById('v-fecha-desde').value = hoy;
+  document.getElementById('v-fecha-hasta').value = hoy;
+
+  const contPlaca = document.getElementById('v-chips-placa');
+  contPlaca.innerHTML = '';
+  const crearChipPlaca = (label, valor) => {
+    const b = document.createElement('button');
+    b.className = 'hist-chip v-placa-chip' + (valor === 'todos' ? ' activo' : '');
+    b.textContent = label;
+    b.onclick = () => setVPlaca(valor, b);
+    return b;
+  };
+  contPlaca.appendChild(crearChipPlaca('Todas', 'todos'));
+  const placasFijas = new Set(CONDUCTORES_FIJOS.map(c => c.placa));
+  placasFijas.forEach(p => contPlaca.appendChild(crearChipPlaca(p, p)));
+  const placasHist = new Set();
+  todosViajes.forEach(v => {
+    const p = String(v.Placa || '').trim();
+    if (p && !placasFijas.has(p)) placasHist.add(p);
+  });
+  placasHist.forEach(p => {
+    const chip = crearChipPlaca(p, p);
+    chip.style.borderStyle = 'dashed';
+    chip.style.color = '#888';
+    contPlaca.appendChild(chip);
+  });
+
+  const contCliente = document.getElementById('v-chips-cliente');
+  contCliente.innerHTML = '';
+  const crearChipCliente = (label, valor) => {
+    const b = document.createElement('button');
+    b.className = 'hist-chip v-cliente-chip' + (valor === 'todos' ? ' activo' : '');
+    b.textContent = label;
+    b.onclick = () => setVCliente(valor, b);
+    return b;
+  };
+  contCliente.appendChild(crearChipCliente('Todos', 'todos'));
+  const clientes = new Set(['Almaviva']);
+  todosViajes.forEach(v => { const c = String(v.Cliente || '').trim(); if (c) clientes.add(c); });
+  clientes.forEach(c => contCliente.appendChild(crearChipCliente(c, c)));
+
+  renderViajesTab();
+}
+
+function setVPlaca(valor, el) {
+  vFiltros.placa = valor;
+  document.querySelectorAll('.v-placa-chip').forEach(b => b.classList.remove('activo'));
+  el.classList.add('activo');
+  renderViajesTab();
+}
+
+function setVCliente(valor, el) {
+  vFiltros.cliente = valor;
+  document.querySelectorAll('.v-cliente-chip').forEach(b => b.classList.remove('activo'));
+  el.classList.add('activo');
+  renderViajesTab();
+}
+
+function vAplicarQuickFecha(modo) {
+  document.querySelectorAll('#seccion-viajes .hist-quick').forEach(b => b.classList.remove('activo'));
+  document.getElementById('v-quick-' + modo).classList.add('activo');
+
+  const hoy = hoyKey();
+  if (modo === 'hoy') {
+    vFiltros.desde = hoy; vFiltros.hasta = hoy;
+  } else if (modo === 'ayer') {
+    vFiltros.desde = fechaOffset(-1); vFiltros.hasta = fechaOffset(-1);
+  } else if (modo === 'semana') {
+    vFiltros.desde = fechaOffset(-6); vFiltros.hasta = hoy;
+  } else {
+    vFiltros.desde = ''; vFiltros.hasta = '';
+  }
+
+  document.getElementById('v-fecha-desde').value = vFiltros.desde;
+  document.getElementById('v-fecha-hasta').value = vFiltros.hasta;
+  renderViajesTab();
+}
+
+function vQuitarQuickActivo() {
+  document.querySelectorAll('#seccion-viajes .hist-quick').forEach(b => b.classList.remove('activo'));
+}
+
+function viajesFiltrados() {
+  let v = todosViajes.slice();
+  if (vFiltros.placa !== 'todos')   v = v.filter(x => String(x.Placa || '').trim() === vFiltros.placa);
+  if (vFiltros.cliente !== 'todos') v = v.filter(x => String(x.Cliente || '').trim() === vFiltros.cliente);
+  if (vFiltros.desde) v = v.filter(x => String(x.Fecha).slice(0, 10) >= vFiltros.desde);
+  if (vFiltros.hasta) v = v.filter(x => String(x.Fecha).slice(0, 10) <= vFiltros.hasta);
+  return v.sort((a, b) => String(b.Fecha).localeCompare(String(a.Fecha)) || String(b.Hora).localeCompare(String(a.Hora)));
+}
+
+function fmtCOP(n) { return '$' + Number(n || 0).toLocaleString('es-CO'); }
+
+function detectarDuplicadosHoy() {
+  const hoy = hoyKey();
+  const hoyNoAnulados = todosViajes.filter(v =>
+    String(v.Fecha).slice(0, 10) === hoy && String(v.Anulado).trim() !== 'SI'
+  );
+  const porContenedor = new Map();
+  hoyNoAnulados.forEach(v => {
+    const cont = String(v.Contenedor || '').trim().toUpperCase();
+    if (!cont) return;
+    if (!porContenedor.has(cont)) porContenedor.set(cont, []);
+    porContenedor.get(cont).push(v);
+  });
+  const duplicados = [];
+  porContenedor.forEach((lista, cont) => { if (lista.length > 1) duplicados.push({ contenedor: cont, viajes: lista }); });
+  return duplicados;
+}
+
+function renderViajesTab() {
+  const vFilt = viajesFiltrados();
+  const vFiltNoAnulados = vFilt.filter(v => String(v.Anulado).trim() !== 'SI');
+
+  // ── alerta de duplicados: siempre sobre hoy, sin importar filtros ──
+  const dups = detectarDuplicadosHoy();
+  const alerta = document.getElementById('v-alerta-duplicados');
+  if (dups.length > 0) {
+    alerta.style.display = 'flex';
+    alerta.innerHTML = '⚠ Contenedores duplicados hoy: ' + dups.map(d =>
+      `<b>${esc(d.contenedor)}</b> (${d.viajes.map(v => esc(String(v.Conductor).trim()) + ' ' + esc(String(v.Placa).trim())).join(', ')})`
+    ).join(' · ');
+  } else {
+    alerta.style.display = 'none';
+  }
+
+  // ── KPIs ──
+  const produccion = vFiltNoAnulados.reduce((s, v) => s + Number(v.Valor || 0), 0);
+  const facturado  = vFiltNoAnulados.filter(v => String(v.Estado).trim() === 'Facturado').reduce((s, v) => s + Number(v.Valor || 0), 0);
+  const pendiente  = vFiltNoAnulados.filter(v => String(v.Estado).trim() === 'Pendiente').reduce((s, v) => s + Number(v.Valor || 0), 0);
+  document.getElementById('v-kpis').innerHTML = `
+    <div><div class="modal-stat-val" style="color:var(--dorado)">${fmtCOP(produccion)}</div><div class="modal-stat-lbl">Producción</div></div>
+    <div><div class="modal-stat-val" style="color:var(--verde)">${fmtCOP(facturado)}</div><div class="modal-stat-lbl">Facturado</div></div>
+    <div><div class="modal-stat-val" style="color:var(--amarillo)">${fmtCOP(pendiente)}</div><div class="modal-stat-lbl">Pendiente</div></div>
+    <div><div class="modal-stat-val">${vFiltNoAnulados.length}</div><div class="modal-stat-lbl">Viajes</div></div>`;
+
+  // ── tabla por vehículo ──
+  const porPlaca = new Map();
+  vFiltNoAnulados.forEach(v => {
+    const placa = String(v.Placa || '').trim() || '—';
+    if (!porPlaca.has(placa)) porPlaca.set(placa, { viajes: 0, produccion: 0, facturado: 0, pendiente: 0 });
+    const acc = porPlaca.get(placa);
+    acc.viajes++;
+    acc.produccion += Number(v.Valor || 0);
+    if (String(v.Estado).trim() === 'Facturado') acc.facturado += Number(v.Valor || 0);
+    else acc.pendiente += Number(v.Valor || 0);
+  });
+  const tbodyVeh = document.getElementById('v-tabla-vehiculos');
+  tbodyVeh.innerHTML = '';
+  if (porPlaca.size === 0) {
+    tbodyVeh.innerHTML = `<tr><td colspan="5" style="text-align:center;color:var(--texto-sec);">Sin viajes en el período seleccionado.</td></tr>`;
+  } else {
+    [...porPlaca.entries()].sort((a, b) => b[1].produccion - a[1].produccion).forEach(([placa, acc]) => {
+      tbodyVeh.innerHTML += `<tr>
+        <td>${esc(placa)}</td>
+        <td class="centro">${acc.viajes}</td>
+        <td class="centro">${fmtCOP(acc.produccion)}</td>
+        <td class="centro" style="color:var(--verde)">${fmtCOP(acc.facturado)}</td>
+        <td class="centro" style="color:var(--amarillo)">${fmtCOP(acc.pendiente)}</td>
+      </tr>`;
+    });
+  }
+
+  // ── tabla de bonos por conductor ──
+  const porConductor = new Map();
+  vFiltNoAnulados.forEach(v => {
+    const cond = String(v.Conductor || '').trim() || '—';
+    if (!porConductor.has(cond)) porConductor.set(cond, { viajes: 0, produccion: 0 });
+    const acc = porConductor.get(cond);
+    acc.viajes++;
+    acc.produccion += Number(v.Valor || 0);
+  });
+  const tbodyBono = document.getElementById('v-tabla-bonos');
+  tbodyBono.innerHTML = '';
+  if (porConductor.size === 0) {
+    tbodyBono.innerHTML = `<tr><td colspan="4" style="text-align:center;color:var(--texto-sec);">Sin viajes en el período seleccionado.</td></tr>`;
+  } else {
+    [...porConductor.entries()].sort((a, b) => b[1].produccion - a[1].produccion).forEach(([cond, acc]) => {
+      tbodyBono.innerHTML += `<tr>
+        <td>${esc(cond)}</td>
+        <td class="centro">${acc.viajes}</td>
+        <td class="centro">${fmtCOP(acc.produccion)}</td>
+        <td class="centro" style="color:var(--dorado);font-weight:700;">${fmtCOP(acc.produccion * 0.10)}</td>
+      </tr>`;
+    });
+  }
+
+  // ── detalle de viajes ──
+  const lista = document.getElementById('v-lista-viajes');
+  document.getElementById('v-contador').textContent =
+    `${vFilt.length} viaje${vFilt.length !== 1 ? 's' : ''} encontrado${vFilt.length !== 1 ? 's' : ''}`;
+  lista.innerHTML = '';
+  if (vFilt.length === 0) {
+    lista.innerHTML = `<div class="sin-registros" style="padding:40px 0;">Sin viajes para los filtros seleccionados.</div>`;
+    return;
+  }
+  vFilt.forEach(v => lista.appendChild(crearFilaViaje(v)));
+}
+
+function crearFilaViaje(v) {
+  const anulado = String(v.Anulado).trim() === 'SI';
+  const facturado = String(v.Estado).trim() === 'Facturado';
+  const fechaR = String(v.Fecha).slice(0, 10);
+  const [y, m, dia] = fechaR.split('-');
+  const fechaCorta = `${parseInt(dia)} ${MESES_CORTOS[parseInt(m) - 1]}`;
+
+  const div = document.createElement('div');
+  div.className = 'hist-fila';
+  if (anulado) div.style.opacity = '0.45';
+  div.innerHTML = `
+    <div class="hist-fila-icono ${facturado ? 'inicio' : 'salida'}" style="font-size:0;"></div>
+    <div class="hist-fila-cuerpo">
+      <div class="hist-fila-tipo ${facturado ? 'inicio' : 'salida'}">${facturado ? 'Facturado' : (anulado ? 'Anulado' : 'Pendiente')}</div>
+      <div class="hist-fila-conductor" style="${anulado ? 'text-decoration:line-through;' : ''}">
+        ${esc(String(v.Contenedor).trim())}
+        <span class="hist-fila-placa">${esc(String(v.Placa).trim())}</span>
+      </div>
+      <div class="hist-fila-nota">${esc(String(v.Conductor).trim())} · ${esc(String(v.Cliente).trim())} · ${fmtCOP(v.Valor)}${v['N° Factura'] ? ' · Fact. ' + esc(v['N° Factura']) : ''}</div>
+    </div>
+    <div class="hist-fila-meta">
+      <div class="hist-fila-hora">${esc(v.Hora)}</div>
+      <div class="hist-fila-fecha">${fechaCorta}</div>
+      ${(!anulado && !facturado) ? `<button class="hist-orden-btn" style="margin-top:8px;" onclick="abrirModalFacturar('${esc(v.ID)}')">Marcar facturado</button>` : ''}
+    </div>`;
+  return div;
+}
+
+// ══════════════════════════════════════════════════════════════
+// MODAL FACTURAR VIAJE
+// ══════════════════════════════════════════════════════════════
+let vfViajeId = null;
+
+function abrirModalFacturar(id) {
+  const v = todosViajes.find(x => String(x.ID) === String(id));
+  if (!v) return;
+  vfViajeId = id;
+  document.getElementById('vf-resumen').textContent =
+    `${v.Contenedor} · ${v.Placa} · ${v.Conductor} · ${fmtCOP(v.Valor)}`;
+  document.getElementById('vf-numero-factura').value = '';
+  document.getElementById('vf-error').style.display = 'none';
+  document.getElementById('modal-facturar').classList.add('activo');
+}
+
+function cerrarModalFacturar() {
+  document.getElementById('modal-facturar').classList.remove('activo');
+  vfViajeId = null;
+}
+
+function cerrarModalFacturarSiOverlay(e) {
+  if (e.target === document.getElementById('modal-facturar')) cerrarModalFacturar();
+}
+
+async function confirmarMarcarFacturado() {
+  const numeroFactura = document.getElementById('vf-numero-factura').value.trim();
+  const error = document.getElementById('vf-error');
+  if (!numeroFactura) {
+    error.textContent = 'Escribe el número de factura.';
+    error.style.display = 'block';
+    return;
+  }
+  if (!vfViajeId) { cerrarModalFacturar(); return; }
+
+  const btn = document.getElementById('btn-confirmar-facturar');
+  btn.disabled = true;
+  btn.textContent = 'Guardando...';
+  try {
+    const res = await fetch(APPS_SCRIPT_URL, {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain' },
+      body: JSON.stringify({ accion: 'marcarFacturado', id: vfViajeId, numeroFactura })
+    });
+    const resultado = await res.json();
+    if (!resultado.ok) {
+      error.textContent = resultado.error || 'No se pudo marcar como facturado.';
+      error.style.display = 'block';
+      return;
+    }
+    cerrarModalFacturar();
+    await cargarViajes();
+    renderViajesTab();
+  } catch (e) {
+    error.textContent = 'Error de conexión. Intenta de nuevo.';
+    error.style.display = 'block';
+    console.error(e);
+  } finally {
+    btn.disabled = false;
+    btn.textContent = 'Confirmar';
+  }
+}
+
+// ══════════════════════════════════════════════════════════════
 // MODAL EXCEL
 // ══════════════════════════════════════════════════════════════
 const xFiltros = { desde: '', hasta: '' };
@@ -1287,6 +1702,13 @@ function registrosEnRango() {
   if (xFiltros.desde) regs = regs.filter(r => String(r.fecha).slice(0,10) >= xFiltros.desde);
   if (xFiltros.hasta) regs = regs.filter(r => String(r.fecha).slice(0,10) <= xFiltros.hasta);
   return regs.sort((a, b) => a.timestamp.localeCompare(b.timestamp));
+}
+
+function viajesEnRango() {
+  let v = todosViajes.slice();
+  if (xFiltros.desde) v = v.filter(x => String(x.Fecha).slice(0,10) >= xFiltros.desde);
+  if (xFiltros.hasta) v = v.filter(x => String(x.Fecha).slice(0,10) <= xFiltros.hasta);
+  return v.sort((a, b) => String(a.Fecha).localeCompare(String(b.Fecha)) || String(a.Hora).localeCompare(String(b.Hora)));
 }
 
 function actualizarPreviewExcel() {
@@ -1431,6 +1853,44 @@ function descargarExcel() {
   });
   const filasReg = filasRegistrosData.map(f => [f.fecha, f.hora, f.conductor, f.placa, f.tipo, f.nota, f.lat, f.lng, f.link]);
 
+  // ── Viajes en el rango (hoja "Viajes" + columna BONO 10% VIAJES) ──
+  const viajesRango = viajesEnRango();
+  const viajesValidos = viajesRango.filter(v => String(v.Anulado).trim() !== 'SI');
+
+  const bonoPorConductor = {};
+  viajesValidos.forEach(v => {
+    const nombre = String(v.Conductor || '').trim();
+    bonoPorConductor[nombre] = (bonoPorConductor[nombre] || 0) + Number(v.Valor || 0) * 0.10;
+  });
+
+  cabResumen.push('BONO 10% VIAJES');
+  filasResumen.forEach(f => f.push(Math.round(bonoPorConductor[f[0]] || 0)));
+  filaTotalFlota.push(Math.round(Object.values(bonoPorConductor).reduce((a, b) => a + b, 0)));
+
+  const cabViajesHdr = ['FECHA','HORA','PLACA','CONDUCTOR','CONTENEDOR','CLIENTE','VALOR','ESTADO','N° FACTURA','OBSERVACIONES','ANULADO'];
+  const filasViajesData = viajesRango.map(v => ({
+    fecha: String(v.Fecha).slice(0, 10),
+    hora: String(v.Hora || ''),
+    placa: String(v.Placa || '').trim(),
+    conductor: String(v.Conductor || '').trim(),
+    contenedor: String(v.Contenedor || '').trim(),
+    cliente: String(v.Cliente || '').trim(),
+    valor: Number(v.Valor || 0),
+    estado: String(v.Estado || '').trim(),
+    factura: String(v['N° Factura'] || ''),
+    obs: String(v.Observaciones || ''),
+    anulado: String(v.Anulado || '').trim(),
+  }));
+  const filasViajes = filasViajesData.map(f => [f.fecha, f.hora, f.placa, f.conductor, f.contenedor, f.cliente, f.valor, f.estado, f.factura, f.obs, f.anulado]);
+
+  const produccionViajes = viajesValidos.reduce((s, v) => s + Number(v.Valor || 0), 0);
+  const facturadoViajes  = viajesValidos.filter(v => String(v.Estado).trim() === 'Facturado').reduce((s, v) => s + Number(v.Valor || 0), 0);
+  const pendienteViajes  = viajesValidos.filter(v => String(v.Estado).trim() === 'Pendiente').reduce((s, v) => s + Number(v.Valor || 0), 0);
+  const filaTotalesViajes = [
+    'TOTALES', '', '', '', '', '', produccionViajes, '', '',
+    `Facturado: ${fmtCOP(facturadoViajes)} · Pendiente: ${fmtCOP(pendienteViajes)}`, ''
+  ];
+
   try {
     // ══════════════════════════════════════════════════════════════
     // VERSIÓN CON ESTILOS (negro / dorado BKP)
@@ -1533,7 +1993,7 @@ function descargarExcel() {
 
     // ── HOJA 2: Resumen Conductores ──
     const ws2 = XLSX.utils.aoa_to_sheet([cabResumen, ...filasResumen, filaTotalFlota]);
-    ws2['!cols'] = [{wch:28},{wch:10},{wch:12},{wch:18},{wch:16},{wch:16},{wch:14},{wch:14}];
+    ws2['!cols'] = [{wch:28},{wch:10},{wch:12},{wch:18},{wch:16},{wch:16},{wch:14},{wch:14},{wch:16}];
     for (let c = 0; c < cabResumen.length; c++) {
       const addr = XLSX.utils.encode_cell({ r: 0, c });
       if (ws2[addr]) ws2[addr].s = estHeader;
@@ -1576,6 +2036,34 @@ function descargarExcel() {
     });
     XLSX.utils.book_append_sheet(wb, ws3, 'Registros');
 
+    // ── HOJA 4: Viajes ──
+    const ws4 = XLSX.utils.aoa_to_sheet([cabViajesHdr, ...filasViajes, filaTotalesViajes]);
+    ws4['!cols'] = [{wch:12},{wch:8},{wch:10},{wch:24},{wch:14},{wch:16},{wch:14},{wch:12},{wch:14},{wch:30},{wch:10}];
+    for (let c = 0; c < cabViajesHdr.length; c++) {
+      const addr = XLSX.utils.encode_cell({ r: 0, c });
+      if (ws4[addr]) ws4[addr].s = estHeader;
+    }
+    filasViajesData.forEach((f, i) => {
+      const fondo = i % 2 === 0 ? NEGRO : CARD;
+      for (let c = 0; c < cabViajesHdr.length; c++) {
+        const addr = XLSX.utils.encode_cell({ r: i + 1, c });
+        if (!ws4[addr]) continue;
+        if (f.anulado === 'SI') {
+          ws4[addr].s = { font: { color: { rgb: GRIS } }, fill: { fgColor: { rgb: fondo } } };
+        } else if (c === 7) {
+          ws4[addr].s = { font: { color: { rgb: f.estado === 'Facturado' ? VERDE : DORADO }, bold: true }, fill: { fgColor: { rgb: fondo } } };
+        } else {
+          ws4[addr].s = estDato(fondo);
+        }
+      }
+    });
+    const rTotalesViajes = filasViajes.length + 1;
+    for (let c = 0; c < cabViajesHdr.length; c++) {
+      const addr = XLSX.utils.encode_cell({ r: rTotalesViajes, c });
+      if (ws4[addr]) ws4[addr].s = estTotalGeneral;
+    }
+    XLSX.utils.book_append_sheet(wb, ws4, 'Viajes');
+
     XLSX.writeFile(wb, nombreArchivo, { bookType: 'xlsx', cellStyles: true });
   } catch (e) {
     // ══════════════════════════════════════════════════════════════
@@ -1608,12 +2096,16 @@ function descargarExcel() {
     XLSX.utils.book_append_sheet(wb, wsLiq, 'Liquidación');
 
     const ws2 = XLSX.utils.aoa_to_sheet([cabResumen, ...filasResumen, filaTotalFlota]);
-    ws2['!cols'] = [{wch:28},{wch:10},{wch:12},{wch:18},{wch:16},{wch:16},{wch:14},{wch:14}];
+    ws2['!cols'] = [{wch:28},{wch:10},{wch:12},{wch:18},{wch:16},{wch:16},{wch:14},{wch:14},{wch:16}];
     XLSX.utils.book_append_sheet(wb, ws2, 'Resumen Conductores');
 
     const ws3 = XLSX.utils.aoa_to_sheet([cabRegistrosHdr, ...filasReg]);
     ws3['!cols'] = [{wch:12},{wch:8},{wch:24},{wch:9},{wch:20},{wch:45},{wch:12},{wch:12},{wch:48}];
     XLSX.utils.book_append_sheet(wb, ws3, 'Registros');
+
+    const ws4 = XLSX.utils.aoa_to_sheet([cabViajesHdr, ...filasViajes, filaTotalesViajes]);
+    ws4['!cols'] = [{wch:12},{wch:8},{wch:10},{wch:24},{wch:14},{wch:16},{wch:14},{wch:12},{wch:14},{wch:30},{wch:10}];
+    XLSX.utils.book_append_sheet(wb, ws4, 'Viajes');
 
     XLSX.writeFile(wb, nombreArchivo);
   }
@@ -1653,7 +2145,7 @@ function cerrarModalDriveSiOverlay(e) {
 
 // ── ARRANQUE ────────────────────────────────────────────────
 mostrarFecha();
-cargar().then(() => initHistorial());
+Promise.all([cargar(), cargarViajes()]).then(() => { initHistorial(); initViajesTab(); });
 </script>
 </body>
 </html>
